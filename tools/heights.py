@@ -1,7 +1,7 @@
 """What came after version 1.0: cliffs 1 and 3 levels high, joints between all heights, ramps of any width, and pieces where one
 kind of cliff runs into another. This says which sets there are and builds their tiles."""
 from decor import STRUCTURES, path_of, shapes_of
-from joins import Join
+from joins import along_grid, join, ragged, top_of
 from lower import junctions, lower, small_ramps, straight_pieces
 from mods import CLIFFS, JOINTS, LAT, RAMPS
 from pieces import braced, corner_list, numbered, rims
@@ -16,7 +16,7 @@ MIXED = {"sno": [("lxa", "lcn", "lcc"), ("lxb", "lci", "lcc"), ("lxc", "lcn", "l
                  ("lxe", "lgp", "lgr"), ("lxf", "lgr", "lgg")],
          "ubn": [("lxa", "lcn", "lcc")], "des": [("lxa", "lcn", "lcc")],
          "lun": [("lxa", "lcn", "lcc")]}
-RAGGED = {("urb", "lxb"), ("urb", "lxd")}                   # the same pair again, with a crumbled edge
+GRID = {("urb", p) for p in ("lxa", "lxc", "lxe", "lxf")}    # these meet along the grid, all others in a crumbled edge
 FLOORED = ("lcc", "ldg", *(c.new for c in LAT))             # kinds that test maps put on matching ground
 STONE = ("lcc", "ldw", "ldg", *(c.new for c in LAT))        # walls that come steel-braced too
 
@@ -58,7 +58,7 @@ def later_sets(ext):
         out += [(c.new + k, f"{c.label} {lo}-To-{hi} Level Cliffs", JOINTS * (2 if c.water else 1))
                 for k, (lo, hi) in STEPS.items()]
         out.append((c.new + "h", f"{c.label} Cliff Ramps All Heights", 2 * 8 + 3 * 4))
-    return out + [(p, f"{a.label} To {b.label} Cliffs" + " Ragged" * ((ext, p) in RAGGED), 8 * len(meetings(a, b))) for p, a, b in pairs(ext)]
+    return out + [(p, f"{a.label} To {b.label} Cliffs" + " Ragged" * (ext == "urb" and (ext, p) not in GRID), 8 * len(meetings(a, b))) for p, a, b in pairs(ext)]
 
 
 def shapes_later(ext):
@@ -118,20 +118,12 @@ def build_pair(t, prefix, a, b):
             full = max(one, two, key=lambda w: len(Tmp(w[0]).cells))
             twin = t.frames.wall(t.ext, full[0], low[0], shape, wet, level)
             for left, right in ((0, 1), (1, 0)):
-                join = Join(t, path, level if shape not in REARS else 0, level, wet, 10 * shape + left)
-                tiles.append(joined(t, join, prefix, low, (a, b), left, right))
+                one, two = low[left], low[right]
+                if (t.ext, prefix) in GRID:
+                    grassy = [c.ground == "green" or c.new == "ldg" for c in (a, b)]
+                    edge = along_grid(path, level if shape not in REARS else 0, level, grassy[left] if any(grassy) else None)
+                else:
+                    edge = ragged(path, 10 * shape + left, top_of(one, two))
+                tiles.append(join(one, two, edge))
                 twins.append(twin)
     t.add(prefix, tiles, twins)
-
-
-def joined(t, join, prefix, low, pair, left, right):
-    """One mixed tile. low: the tiles of both kinds; left, right: which of them goes where."""
-    one, two = low[left], low[right]
-    if (t.ext, prefix) in RAGGED:
-        return join.cut(one, two, join.ragged())
-    if pair[0].big and pair[1].big:
-        return join.cut(one, two, join.alike(one, two))
-    if pair[0].big:                                         # the rock comes first in every pair
-        return join.posted(*low, left == 0, .11 if t.ext == "sno" else .17)   # Snow's kerbs are narrow
-    grassy = [c.ground == "green" or c.new == "ldg" for c in pair]
-    return join.cut(one, two, join.tufted(grassy[left] if any(grassy) else None))

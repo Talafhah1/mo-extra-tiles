@@ -55,6 +55,9 @@ def _picture(cells):
             area = np.s_[c.ey - HALF * c.height + 100:, c.ex + 200:]
             r, k = np.nonzero(c.extra)
             shown[area][r, k] = True
+            if not c.height:                                # below the wall lies the foot, not the top
+                wall = (c.extra > 0) & ~over
+                over = over & (np.cumsum(wall[::-1], 0)[::-1] > 0)
             is_ground[area][over.nonzero()] = True
     r = int(shown.any(1).argmax())
     return is_ground, (r, int(shown[r].argmax()))

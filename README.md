@@ -76,8 +76,7 @@ in water, small ramps, and then the same eight as above. Their mixed sets are:
 | 301 | LAT pavement and red pavement | along the grid |
 | 302 | red pavement and LAT grass | along the grid |
 
-In the other theaters a concrete post stands where rock meets a built wall. Those tiles have natural ground all over, so
-pavement begins at the next tile.
+The mixed sets of the other theaters have ragged edges, which may need some cleaning up by hand.
 
 ## Bridges
 
