@@ -8,9 +8,11 @@ from frames import Frames
 from heights import kinds
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets
 from pieces import _BACK, TIPS, _flat, _front_paths, corner_list
+from shores import OWN, shore_sets
 
 FIRST = 100                                                 # number of our first type, well past the editor's own
 # Bits of a direction mask, first to last: -y, then clockwise by eighths.
+WAYS = {"n": (0, -1), "e": (1, 0), "s": (0, 1), "w": (-1, 0)}
 MASK = {(0, -1): "10000000", (1, 0): "00100000", (0, 1): "00001000", (-1, 0): "00000010"}
 FRONT = (1, 0), (0, -1)                                     # headings of a rim whose wall faces the viewer
 PATHS = {s: p for s, p in (_front_paths(False) | _flat(_BACK) | {"o": OUTER, "i": INNER, "half": "02 11"}).items()}
@@ -20,6 +22,13 @@ PEAK = 31                                                   # a back corner with
 # Small ramps, first tiles of a pair on the left: (number, open end of the wall, heading there, wall leads into it).
 RAMPS = [(1, (0, 1), (1, 0), True), (2, (2, 1), (1, 0), False), (3, (1, 2), (0, -1), True), (4, (1, 0), (0, -1), False),
          (8, (2, 1), (-1, 0), True), (7, (0, 1), (-1, 0), False), (6, (1, 0), (0, 1), True), (5, (1, 2), (0, 1), False)]
+# Shorelines, all numbered alike: pieces, then for both ends cell, direction out and side.
+SHORE = [([int(n) for n in numbers.split(",")], tuple(((int(p[0]), int(p[1])), MASK[WAYS[p[2]]], {"f": "Front", "b": "Back"}[p[3]])
+                                                 for p in ends))
+         for numbers, *ends in (s.split() for s in """1,2,3 00wf 10ef; 4 00wf 00ef; 5 00wf 11ef; 6 01wf 10ef; 7,8 00wf 00nf;
+    9,10,11 00nf 01sf; 12 00nf 00sf; 13 10nf 01sf; 14 00nf 11sf; 15,16 01sf 01wb; 17,18,19 01wb 11eb; 20 01wb 01eb;
+    21 02wb 11eb; 22 01wb 12eb; 23,24 11eb 11sb; 25,26,27 10nb 11sb; 28 10nb 10sb; 29 10nb 21sb; 30 20nb 11sb; 31,32 10nb 10ef;
+    33,34 01sf 10ef; 35,36 00nf 11eb; 37,38 01wb 10nb; 39,40 00wf 11sb""".split(";"))]
 
 
 def side(heading):
@@ -174,6 +183,13 @@ def full_height(ext, mo):
     return out
 
 
+def coasts(ext, mo):
+    """Our shorelines and Mental Omega's natural ones."""
+    sets = tilesets(find(mo.theater(ext), THEATERS[ext][0]).decode("latin-1"))
+    names = [n for n, f, c, _ in sets if f in (OWN, "pshvr") and c] + [n for _, n, _ in shore_sets(ext)]
+    return [(n, False, [(n, [i - 1 for i in numbers], ends, None) for numbers, ends in SHORE]) for n in names]
+
+
 def merged(theaters):
     """{(name, front only, tiles as text): [theaters]}: one type for theaters that need the same one."""
     out = {}
@@ -228,7 +244,7 @@ def main():
     mo = MentalOmega()
     frames = Frames(mo)
     types = merged({e: sets_with_shapes(e, frames) for e in THEATERS}) | \
-        merged({e: full_height(e, mo) for e in THEATERS})
+        merged({e: full_height(e, mo) for e in THEATERS}) | merged({e: coasts(e, mo) for e in THEATERS})
     out = os.path.join(ROOT, "dist", "editor")
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "ConnectedTileDrawer.ini"), "w", encoding="ascii", newline="\r\n") as f:

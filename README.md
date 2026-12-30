@@ -1,14 +1,17 @@
 # Extra tiles for Mental Omega 3.3.6
 
-More terrain for map makers, in all six theaters, made from Mental Omega's own art. 10511 tiles:
+More terrain for map makers, in all six theaters, made from Mental Omega's own art. 11791 tiles:
 
 - **Low cliffs**: Mental Omega's 4-level cliffs at 1, 2 and 3 levels, on land and in water, with ramps and with pieces that
   join heights and kinds
 - **Ground transitions**: soft edges for 72 pairs of grounds that Mental Omega has none for
+- **Shorelines** for 32 grounds that could not meet water until now
 - **Low bridges** in concrete and wood (not for Lunar)
 - **Decorative cliffs**, 2 levels high: brick, steel plate, docks, beaches, waterfalls, caves
 
 ![Ground transitions](docs/ground.jpg)
+
+![Shorelines](docs/shores.jpg)
 
 ![All heights, ramps, mixed cliffs and bridges](docs/heights.jpg)
 
@@ -59,6 +62,14 @@ the same but stays as you place it:
 paint. It is off by default, because in Urban it also softens edges on existing maps wherever you paint next to them. Where
 three grounds meet in one spot, check the result.
 
+## Shorelines
+
+Each ground meets the water in its own way: paving runs down to it and ends in whole slabs, some of them sunken, soil turns to
+wet mud, grass keeps a thin earth bank, and snow breaks up into ice. They are called `Red Pavement Shorelines` and so on, and
+their 40 pieces are numbered like Mental Omega's own. Lunar has none, as it has no water.
+
+Behind them, paint with the same sets as for the ground transitions, so the second ones where there are any.
+
 ## Low cliffs
 
 The land and water sets are numbered like Mental Omega's full-height originals. In Lunar, water is space.
@@ -82,8 +93,9 @@ and in water, tail, pier on land and in water, two spans on land and in water. T
 ## Map editor
 
 For the World-Altering Editor, tested with 1.9.7. Copy `editor/ConnectedTileDrawer.ini` into its `Config` folder to draw the
-cliffs as connected lines. If your editor is not set up for Mental Omega yet, copy the three files from `editor/mo-setup` there
-too. If you have changed any of these files yourself, merge them instead of overwriting.
+cliffs and shorelines as connected lines, Mental Omega's natural shorelines too. If your editor is not set up for Mental Omega
+yet, copy the three files from `editor/mo-setup` there too. If you have changed any of these files yourself, merge them
+instead of overwriting.
 
 That editor can crash on Mental Omega's own files, with or without this: in Snow on the overlay `TRTUNN03.sno`, in Lunar on the
 overlay `ICE01`, which shares its file name with a tile.
@@ -92,14 +104,14 @@ overlay `ICE01`, which shares its file name with a tile.
 
 Everything comes after Mental Omega's own sets, and nothing from 1.0 has moved, so older maps keep working.
 
-| Theater | Cliffs, 2 levels | Decorative | Other heights | Mixed | Bridges | Ground transitions | Second grounds |
-|---|---|---|---|---|---|---|---|
-| Temperate | 106-110 grass | 111-112 | 120-127 | | 128-129 | 140-145 | 146-151 |
-| Snow | 187-191 snow, 192-196 ice, 197-201 pavement | 202-217 | 234-241 snow, 242-249 ice, 250-257 pavement, 258-265 snowy pavement | 266-269 | 270-271 | 290-298 | 299-302 |
-| Urban | 207-211 pavement | 212-225 | 238-245 pavement, 246-251 Urban grass, 252-266 LAT pavement, 267-281 LAT grass, 282-296 red pavement | 297-302 | 303-304 | 327-344 | |
-| New Urban | 234-238 grass, 239-243 pavement | 244-250 | 264-271 grass, 272-279 pavement | 280 | 281-283 | 298-318 | 319-324 |
-| Desert | 196-200 sand, 201-205 pavement | 206-211 | 223-230 sand, 231-238 pavement | 239 | 240-242 | 255-265 | 266-271 |
-| Lunar | 162-166 dirt, 167-171 pavement | 172-173 | 183-190 dirt, 191-198 pavement | 199 | | 213-219 | 220-227 |
+| Theater | Cliffs, 2 levels | Decorative | Other heights | Mixed | Bridges | Ground transitions | Second grounds | Shorelines |
+|---|---|---|---|---|---|---|---|---|
+| Temperate | 106-110 grass | 111-112 | 120-127 | | 128-129 | 140-145 | 146-151 | 152-155 |
+| Snow | 187-191 snow, 192-196 ice, 197-201 pavement | 202-217 | 234-241 snow, 242-249 ice, 250-257 pavement, 258-265 snowy pavement | 266-269 | 270-271 | 290-298 | 299-302 | 303-307 |
+| Urban | 207-211 pavement | 212-225 | 238-245 pavement, 246-251 Urban grass, 252-266 LAT pavement, 267-281 LAT grass, 282-296 red pavement | 297-302 | 303-304 | 327-344 | | 345-351 |
+| New Urban | 234-238 grass, 239-243 pavement | 244-250 | 264-271 grass, 272-279 pavement | 280 | 281-283 | 298-318 | 319-324 | 325-333 |
+| Desert | 196-200 sand, 201-205 pavement | 206-211 | 223-230 sand, 231-238 pavement | 239 | 240-242 | 255-265 | 266-271 | 272-278 |
+| Lunar | 162-166 dirt, 167-171 pavement | 172-173 | 183-190 dirt, 191-198 pavement | 199 | | 213-219 | 220-227 | |
 
 The numbers left out are framework twins. The order inside the groups:
 
@@ -114,6 +126,7 @@ The numbers left out are framework twins. The order inside the groups:
 ## Maps
 
 - `ground_*.map` show the ground transitions of each theater.
+- `shore_*.map` have a lake in each ground with a new shoreline.
 - `lowcliffs_*.map` show the cliffs and bridges; those with a number have what is new since 1.0.
 - `lowcliffs_rivercrossing.map` is a 2v2 for New Urban, meant for playing:
 
@@ -125,8 +138,8 @@ around loose cliff tiles are expected.
 
 ## Choose what you need
 
-`features.ini` turns heights, parts, kinds of cliffs and the ground transitions on or off, for all theaters or for one. What is
-off is left out completely, so there is less to scroll past. Set it, then build.
+`features.ini` turns heights, parts, kinds of cliffs, ground transitions and shorelines on or off, for all theaters or for
+one. What is off is left out completely, so there is less to scroll past. Set it, then build.
 
 This changes the numbers of the sets after it. A map only works with the selection it was made with, and the table above is for
 everything switched on.
@@ -140,6 +153,7 @@ to your Mental Omega folder, which is only read.
     py tools/editor.py      # dist/editor
     py tools/testmap.py     # dist/maps, cliffs
     py tools/groundmap.py   # dist/maps, ground transitions
+    py tools/shoremap.py    # dist/maps, shorelines
     py tools/battle.py      # dist/maps, River Crossing
     py tools/preview.py     # lobby previews, drawn by Mental Omega's map renderer (required: maps crash without)
     py tools/sheets.py      # docs/sheets
@@ -152,6 +166,7 @@ How it works:
   ground. `frames.py` makes the framework twins, `bridges.py` turns bridge overlays into tiles.
 - `edges.py` fills the outlines of two of Mental Omega's own transition sets with other grounds. Paved ones get a lit and a shaded
   rim.
+- `shores.py` takes the outlines of Mental Omega's shorelines and gives each ground its own edge.
 
 ## Credits
 

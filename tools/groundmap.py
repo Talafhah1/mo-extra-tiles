@@ -36,6 +36,22 @@ def paint(grid, cells, tile, lat, away):
         grid.cells[x, y] = [lat + mask if mask else tile, 0, 0]
 
 
+def mines(grid, starts, built, rng):
+    """Two ore fields with mines for each base. Returns (cells to keep free of trees, number of mines)."""
+    busy, fields = set(built), 0
+    for s in starts:
+        busy |= {(s[0] + a, s[1] + b) for a in range(-6, 7) for b in range(-6, 7)}
+        for i, j in ((-8, 1), (1, -8)):
+            c, fields = (s[0] + i, s[1] + j), fields + 1
+            near = {(c[0] + a, c[1] + b) for a in range(-3, 4) for b in range(-3, 4)} - built
+            grid.terrain[c] = f"TIBTRE0{1 + fields % 3}"
+            for a, b in near:
+                if 0 < (a - c[0]) ** 2 + (b - c[1]) ** 2 <= 8 + rng.random() * 4 and (a, b) in grid.cells:
+                    grid.overlay[a, b] = ORE + rng.randrange(ORE_LOOKS), 11
+            busy |= near
+    return busy, fields
+
+
 def make(ext):
     ini_name, theater, _ = THEATERS[ext]
     with open(os.path.join(ROOT, "dist", ini_name), encoding="latin-1") as f:
@@ -76,17 +92,8 @@ def make(ext):
             c = at(6 + n % 2 * (W - 4) + 5 * k, top + n // 2 * 4)
             grid.cells[c] = [start[prefix] + k, 0, 0]
             built.add(c)
-    starts, busy, fields = [centre(b) for b in bases], set(built), 0
-    for s in starts:
-        busy |= {(s[0] + a, s[1] + b) for a in range(-6, 7) for b in range(-6, 7)}
-        for i, j in ((-8, 1), (1, -8)):
-            c, fields = (s[0] + i, s[1] + j), fields + 1
-            near = {(c[0] + a, c[1] + b) for a in range(-3, 4) for b in range(-3, 4)} - built
-            grid.terrain[c] = f"TIBTRE0{1 + fields % 3}"
-            for a, b in near:
-                if 0 < (a - c[0]) ** 2 + (b - c[1]) ** 2 <= 8 + rng.random() * 4 and (a, b) in grid.cells:
-                    grid.overlay[a, b] = ORE + rng.randrange(ORE_LOOKS), 11
-            busy |= near
+    starts = [centre(b) for b in bases]
+    busy, fields = mines(grid, starts, built, rng)
     ground(grid, Flat(), ini, sets, busy, rng, [], 0 if ext == "lun" else top - 6, ext == "urb")
     title = {"ubn": "New Urban"}.get(ext, theater.title())
     path = os.path.join(ROOT, "dist", "maps", f"ground_{file_name(ext)}.map")

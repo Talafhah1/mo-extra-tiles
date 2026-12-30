@@ -175,10 +175,9 @@ def plain_sets(ext, ini):
 
 
 def second_sets(ext, ini):
-    """[(set name, file name, count)] of the second sets that Mental Omega lacks. Their tiles are its own."""
+    """[(set name, file name, count)] of the second sets that Mental Omega lacks. Their tiles are its own.
+    Meant for the transitions and for the shorelines."""
     sets, keys, out = tilesets(ini), _keys(ini), []
-    if not ground_sets(ext):
-        return out
     names = {s[0] for s in sets}
     for file, (plain, lat) in plain_sets(ext, ini).items():
         first = next(i for i, s in enumerate(sets) if s[1] == file)
@@ -191,8 +190,9 @@ def second_sets(ext, ini):
     return out
 
 
-def automatic(ext, ini):
-    """Keys for [General] that let the World-Altering Editor place the transitions by itself. ini: with our sets in it."""
+def automatic(ext, ini, coasts=()):
+    """Keys for [General] that let the World-Altering Editor place the transitions by itself. ini: with our sets in it.
+    coasts: (file prefix, ground) of the shorelines."""
     sets, plain = tilesets(ini), plain_sets(ext, ini)
     number = {f: i for i, (_, f, _, _) in enumerate(sets)}
     rules = [(plain[inside][0], number[p], plain[around][0]) for p, around, inside, _, _ in PAIRS[ext]]
@@ -200,7 +200,8 @@ def automatic(ext, ini):
     rules += [(a, b, 0) for a, b in plain.values() if b and (a, 0) not in known]
     out = []
     for i, (tile, lat, base) in enumerate(sorted(rules, key=lambda r: r[2] > 0), 1):
-        joins = sorted({n for a, b, c in rules if c == tile for n in (a, b)})                    # these blend with it
+        joins = sorted({n for a, b, c in rules if c == tile for n in (a, b)}                     # these blend with it
+                       | {number[p] for p, ground in coasts if plain.get(ground, (None,))[0] == tile})
         out += [f"Ground{i}Tile={tile}", f"Ground{i}Lat={lat}", f"Ground{i}Base={base}",
                 f"Ground{i}Name={sets[tile][0].removeprefix('LAT ')}"]
         out += [f"Ground{i}ConnectTo={','.join(map(str, joins))}"] if joins else []

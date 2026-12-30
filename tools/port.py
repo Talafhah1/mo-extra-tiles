@@ -6,6 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 import edges
+import shores
 from bridges import BRIDGE_SETS, bridge_sets
 from decor import DECOR, Walls, path_of, shapes_of
 from features import switches
@@ -19,6 +20,7 @@ from pieces import braced, corner_list, numbered, rims
 from tmplib import Tmp, load_palette
 
 MIX_NAME = "expandmo90.mix"
+FLAT = "ground", "shore"
 SECTION = """[TileSet{n:04d}]
 SetName={name}
 FileName={file}
@@ -155,6 +157,8 @@ def build(job):
     ext, part, i = job
     if part == "ground":
         return edges.transitions(MentalOmega(), ext), {}
+    if part == "shore":
+        return shores.shoreline(MentalOmega(), ext, i), {}
     t = Theater(MentalOmega(), ext)
     if part == "first":                                     # all of version 1.0
         for c in CLIFFS[ext]:
@@ -177,11 +181,13 @@ def build(job):
 def jobs(ext):
     return [(ext, "first", 0)] + [(ext, "kind", i) for i in range(len(kinds(ext)))] + \
         [(ext, "pair", i) for i in range(len(pairs(ext)))] + [(ext, "bridges", 0)] * bool(BRIDGE_SETS.get(ext)) + \
-        [(ext, "ground", 0)] * bool(edges.ground_sets(ext))
+        [(ext, "ground", 0)] * bool(edges.ground_sets(ext)) + \
+        [(ext, "shore", i) for i in range(len(shores.shore_sets(ext)))]
 
 
 def assemble(ext, parts, ground):
-    """(ini text, summary) of a theater. Adds the framework tiles to its files. ground: files of the ground transitions."""
+    """(files, ini text, summary) of a theater. Adds the framework tiles to its files. ground: files of the ground transitions
+    and shorelines."""
     files, twins = {}, {}
     for out, more in parts:
         files |= out
@@ -216,14 +222,25 @@ def assemble(ext, parts, ground):
     assert sorted(seen) == sorted(twins), (ext, set(seen) ^ set(twins))
     if ground:                                              # flat, so they look the same in framework mode
         files |= ground
-        sets = edges.ground_sets(ext)
+        sets, coasts = edges.ground_sets(ext), shores.shore_sets(ext)
         more = edges.second_sets(ext, ini)
         for k, (name, file, count) in enumerate([(name, p, c) for p, name, c in sets] + more, n):
             text += edges.SECTION.format(n=k, name=name, file=file, count=count).replace("\n", "\r\n")
-        notes.append(f"{sum(c for _, _, c in sets)} ground transitions in sets {n}-{n + len(sets) - 1}"
-                     + f", second grounds to {n + len(sets) + len(more) - 1}" * bool(more))
-        if switches(ext)["AutomaticGround"]:
-            text = re.sub(r"(?m)^\[General\][^\n]*\n", lambda m: m[0] + "\r\n".join(edges.automatic(ext, text)) + "\r\n", text, count=1)
+        if sets:
+            notes.append(f"{sum(c for _, _, c in sets)} ground transitions in sets {n}-{n + len(sets) - 1}")
+        n += len(sets)
+        if more:
+            notes.append(f"second grounds in {n}-{n + len(more) - 1}")
+        n += len(more)
+        twin = next((i for i, s in enumerate(tilesets(ini)) if s[1] == "mshore" and s[2]), None)     # Mental Omega's own
+        for k, (prefix, name, count) in enumerate(coasts, n):
+            assert name not in {s[0] for s in tilesets(ini)}, (ext, name)
+            text += shores.SECTION.format(n=k, name=name, file=prefix, count=count, frame=twin).replace("\n", "\r\n")
+        if coasts:
+            notes.append(f"{sum(c for _, _, c in coasts)} shoreline pieces in sets {n}-{n + len(coasts) - 1}")
+        on = [(p, ground) for p, ground, _, _ in shores.SHORES[ext]] if coasts else []
+        if sets and switches(ext)["AutomaticGround"]:
+            text = re.sub(r"(?m)^\[General\][^\n]*\n", lambda m: m[0] + "\r\n".join(edges.automatic(ext, text, on)) + "\r\n", text, count=1)
     for name in files:
         if find(mixes, name):
             raise SystemExit(f"{name} is already a Mental Omega tile")
@@ -237,8 +254,8 @@ def main():
     with ProcessPoolExecutor(min(12, os.cpu_count() or 1)) as pool:
         done = dict(zip(todo, pool.map(build, todo)))
     for ext in THEATERS:
-        files, text, summary = assemble(ext, [done[j] for j in jobs(ext) if j[1] != "ground"],
-                                        done.get((ext, "ground", 0), [None])[0])
+        files, text, summary = assemble(ext, [done[j] for j in jobs(ext) if j[1] not in FLAT],
+                                        {f: d for j in jobs(ext) if j[1] in FLAT for f, d in done[j][0].items()})
         with open(os.path.join(dist, THEATERS[ext][0]), "wb") as f:
             f.write(text.encode("latin-1"))
         print(summary)
