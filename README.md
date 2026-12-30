@@ -64,8 +64,8 @@ three grounds meet in one spot, check the result.
 
 ## Shorelines
 
-Each ground meets the water in its own way: paving runs down to it and ends in whole slabs, some of them sunken, soil turns to
-wet mud, grass keeps a thin earth bank, and snow breaks up into ice. They are called `Red Pavement Shorelines` and so on, and
+Each ground meets the water in its own way: paving runs down to it and ends in whole slabs, or along its
+own stones where it is red, soil turns to wet mud, grass keeps a thin earth bank, and snow breaks up into ice. They are called `Red Pavement Shorelines` and so on, and
 their 40 pieces are numbered like Mental Omega's own. Lunar has none, as it has no water.
 
 Behind them, paint with the same sets as for the ground transitions, so the second ones where there are any.
@@ -166,7 +166,8 @@ How it works:
   ground. `frames.py` makes the framework twins, `bridges.py` turns bridge overlays into tiles.
 - `edges.py` fills the outlines of two of Mental Omega's own transition sets with other grounds. Paved ones get a lit and a shaded
   rim.
-- `shores.py` takes the outlines of Mental Omega's shorelines and gives each ground its own edge.
+- `shores.py` takes the outlines of Mental Omega's shorelines and gives each ground its own edge. `stones.py` finds the
+  stones of the red paving.
 
 ## Credits
 

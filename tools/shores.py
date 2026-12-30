@@ -1,12 +1,14 @@
 """Natural shorelines for the grounds that Mental Omega has none for: 40 pieces each, numbered like its own.
 
 Every ground meets the water in its own way. Grass keeps a thin earth bank, paving runs down to the water and ends in whole
-slabs, soil turns to wet mud, sand to shallows, snow to broken ice. The outlines come from Mental Omega's own shorelines."""
+slabs or stones, soil turns to wet mud, sand to shallows, snow to broken ice. The outlines
+come from Mental Omega's own shorelines."""
 import numpy as np
 
 from features import switches
 from lower import SPOT, Part, pack
 from mods import find, variants
+from stones import dry_stones, find_stones, usual_edge
 from tmplib import Tmp, load_palette
 
 COUNT = 40                                                  # its last two are big ready-made ones
@@ -15,10 +17,10 @@ LAYOUT = "tem"                                              # Urban has two wate
 # (ground, kind of edge, name); only ever append
 _SHORES = {
     "tem": "clear bank Grass; ruff bank Dark Grass; sandy mud Ground; pvclr paved Pavement",
-    "sno": "clear ice Snow; ruff bank Grass; sandy ice Dirt; pvclr paved Pavement; pvred paved Red Pavement",
-    "urb": "clear paved Pavement; ruff mud Soil; pvclr paved Red Pavement; pvdrk paved Dark Pavement; clay mud Clay; "
+    "sno": "clear ice Snow; ruff bank Grass; sandy ice Dirt; pvclr paved Pavement; pvred stones Red Pavement",
+    "urb": "clear paved Pavement; ruff mud Soil; pvclr stones Red Pavement; pvdrk paved Dark Pavement; clay mud Clay; "
            "altgr bank Dry Grass; talgr bank Tall Grass",
-    "ubn": "clear bank Grass; ruff bank Dark Grass; sandy mud Ground; dirt mud Soil; pvclr paved Red Pavement; "
+    "ubn": "clear bank Grass; ruff bank Dark Grass; sandy mud Ground; dirt mud Soil; pvclr stones Red Pavement; "
            "clerx paved Pavement; pvdrk paved Dark Pavement; pvclrx paved Alt Pavement; altgr bank Alt Grass",
     "des": "clear beach Dune Sand; ruff bank Dark Grass; sandy beach Ground; dirt mud Soil; xruff bank Grass; "
            "clerx paved Pavement C; wpvclr paved Dark Pavement",
@@ -176,22 +178,27 @@ class Source:
         return out
 
 
-def _paved(p, wet, g, w):
-    """Whole slabs down to the water, their dark side, and sunken ones that fade out."""
-    dry, level, joint = ~wet & p.ok, np.random.default_rng(11).random((SLABS, SLABS)), p.spread([JOINT] * len(p.cells))
+def _slabs(p, wet):
+    """(mask of the square slabs that stay dry, mask of the joints, a number from 0 to 1 for each slab) of a piece."""
+    dry, level = ~wet & p.ok, np.random.default_rng(11).random((SLABS, SLABS))
     out = np.zeros_like(dry)
     for _, (ys, xs), _ in p.cells:
         slab = ROW * SLABS + COLUMN
         kept = np.bincount(slab, dry[ys, xs], SLABS ** 2) / np.maximum(np.bincount(slab, minlength=SLABS ** 2), 1) > .5
         out[ys, xs] = kept[slab]
-    d, face = _distance(out, p.ok), np.zeros(dry.shape)
+    return out, p.spread([JOINT] * len(p.cells)), p.spread([level[ROW, COLUMN]] * len(p.cells))
+
+
+def _paved(p, out, joint, level, g, w, dark_joints):
+    """Whole slabs or stones down to the water, their dark side, and sunken ones that fade out."""
+    d, face = _distance(out, p.ok), np.zeros(out.shape)
     for step, dark in ((5, .5), (4, .45), (3, .4), (2, .36), (1, .33)):
         up = np.zeros_like(out)
         up[step:] = out[:-step]
         face = np.where(up & ~out, dark, face)
-    sunk = np.where(joint, .1, .3 + .3 * p.spread([level[ROW, COLUMN]] * len(p.cells))) * np.clip(1.15 - d / 26, 0, 1)
+    sunk = np.where(joint, .1, .3 + .3 * level) * np.clip(1.15 - d / 26, 0, 1)
     sunk = np.where(d > 26, 0, sunk)[..., None]
-    top = g * np.where((d > -6) & joint, .72, 1.)[..., None]
+    top = g * np.where((d > -dark_joints) & joint, .72, 1.)[..., None]
     return np.where(out[..., None], top, np.where(face[..., None] > 0, g * face[..., None], g * .7 * sunk + w * (1 - sunk)))
 
 
@@ -232,6 +239,10 @@ def shoreline(mo, ext, number):
     wide, high = (1 + max(c[i] for c in water) for i in (0, 1))
     plain = src.palette[np.concatenate([q.pixels for q in grounds(src.mixes, src.ext, "green")])].mean(0)
     kinds = [{spot: part.head for spot, _, part in p.cells} for p in Source(mo, LAYOUT).pieces]
+    if kind == "stones":
+        middles = find_stones(np.mean([palette[q.pixels] @ [.3, .59, .11] for q in parts], 0))
+        land = {k: spots for k, (_, _, spots) in shapes(mo).items()}
+        usual = usual_edge(src.pieces, [wet for _, wet in src.outlines()], land)
     masks, out = [None] * COUNT if borrowed else src.outlines(), {}
     for k, (p, mask) in enumerate(zip(src.pieces, masks), 1):
         looks = [parts[i] for i in rng.integers(len(parts), size=len(p.cells))]
@@ -241,7 +252,9 @@ def shoreline(mo, ext, number):
         if borrowed:
             rgb = _borrowed(p, g, own, kind == "ice", plain)
         elif kind == "paved":
-            rgb = _paved(p, mask[1], g, w)
+            rgb = _paved(p, *_slabs(p, mask[1]), g, w, 6)
+        elif kind == "stones":
+            rgb = _paved(p, *dry_stones(p, mask[1], middles, land[k], usual), g, w, 3)
         else:
             rgb = _mud(p, *mask, g, w) if kind == "mud" else _bank(p, *mask, g, w, own)
         px, spots = np.zeros(p.ok.shape, int), np.nonzero(p.ok)
