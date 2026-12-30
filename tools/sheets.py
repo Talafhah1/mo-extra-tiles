@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from edges import ground_sets
-from heights import kinds
+from heights import STEEL, kinds
 from mixlib import Mix
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets
 from shores import shore_sets
@@ -50,7 +50,7 @@ def theater(ext):
     pal = load_palette(find(MentalOmega().theater(ext), f"iso{ext}.pal"))
     name = THEATERS[ext][1].title() if ext != "ubn" else "New Urban"
     file = name.lower().replace(" ", "")
-    old = own_sets(ext, True)
+    old = own_sets(ext, 1)
     new, plain = own_sets(ext)[len(old):], {c.new for c in CLIFFS[ext]}
     pages = []
     for c in kinds(ext):
@@ -59,6 +59,10 @@ def theater(ext):
             pages.append((low, f"low {low} cliffs, with 2-to-4 transitions and small ramps", [t for t in old if t[0][:-1] == c.new]))
         pages.append((f"{low} heights", f"{low} cliffs {'of all heights' if c.ground else '1 and 3 levels high'}, joints between heights, ramps",
                       [t for t in new if t[0][:-1] == c.new]))
+    pages.append(("steel plate heights", "steel plate cliffs 1 and 3 levels high, joints between heights, ramps",
+                  [t for t in new if t[0][:-1] == STEEL]))
+    pages.append(("waterfalls", "waterfalls and caves for all heights and grounds", [t for t in new if t[0][1] in "1234" and t[0][3] in "fc"]))
+    pages.append(("decorative heights", "decorative cliffs 1 and 3 levels high", [t for t in new if t[0][1] in "13" and t[0][3] not in "fc"]))
     pages.append(("decorative", "low decorative cliffs", [t for t in old if t[0][:-1] not in plain]))
     pages.append(("mixed", "where one kind of cliff turns into another, at 1, 2, 3 and 4 levels",
                   [t for t in new if t[0].startswith("lx")]))

@@ -2,6 +2,7 @@
 for how walls run."""
 from collections import Counter
 
+from grounds import BRICKS, bricks
 from lower import junction_heights
 from pieces import TIPS, E, N, Piece, S, W, back_shift, numbered, wall_pieces
 from walls import Cover, corners, problems, sample_height
@@ -15,9 +16,11 @@ class Kit:
     def __init__(self, cliffs):
         self.cliffs, self.new, self.copies = cliffs, cliffs.new, cliffs.copies
         self.land, self.water = numbered(cliffs.land), numbered(cliffs.water)
+        if self.land[0][0] in BRICKS:                       # those of Mental Omega's that it is made of
+            self.land, self.water = ([bricks(*t) for t in tiles] for tiles in (self.land, self.water))
         if cliffs.ground:                                   # full height ones of our own
-            self.land = [(cliffs.new + "x", i) for _, i in self.land]
-            self.water = [(cliffs.new + "y", i) for _, i in self.water]
+            self.land = [(cliffs.new + "x", i + 1) for i in range(len(self.land))]
+            self.water = [(cliffs.new + "y", i + 1) for i in range(len(self.water))]
         self.low_land = [(cliffs.new + "l", i + 1) for i in range(len(self.land))]
         self.low_water = [(cliffs.new + "w", i + 1) for i in range(len(self.water))]
 

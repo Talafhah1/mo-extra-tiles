@@ -39,7 +39,7 @@ class Walls:
         self.prefix, self.name, self.parts, self.wet = prefix, name, parts, wet
 
     def count(self):
-        return sum(p[1] if isinstance(p[1], int) else len(p[1]) for p in self.parts)
+        return sum(p[1] if isinstance(p[1], int) else sum(s is not False for s in p[1]) for p in self.parts)
 
 
 class Joints:
@@ -124,6 +124,21 @@ DECOR = {
         Walls("ldxw", "Low Pavement Space Cliff Extras", ("wclifr", DOCK, ()), wet=True),
         Walls("ldnc", "Low Space Caves", ("scave", CAVE, (), ("lun", "mscv")), wet=True)],
 }
+
+_ENDS, _ALL = [1, 4], [1, 2, 3, 4]
+# Waterfalls and caves for the walls of mods.LAT and mods.MORE: {(theater, natural, "f"alls or "c"aves): [(set, numbers,
+# numbers to squash, framework set)]}. Only the ends of falls show any ground.
+_WILD = {"f": [("w-a-", _ENDS, (), ("des", "mwa-")), ("w-b-", _ENDS, (), ("des", "mwb-"))],
+         "c": [("wcave", _ALL, (), ("des", "mwcave")), ("wcavee", _ALL, (), ("des", "mwcavd"))]}
+FEATURES = {
+    ("urb", False, "f"): [*_WILD["f"], ("w-e-", _ALL, (), ("urb", "mwe-"))],
+    ("urb", False, "c"): [("wcave", _ALL, _ALL, ("urb", "mwcave")), ("wcavee", _ALL, _ALL, ("urb", "mwcavd"))],
+    ("ubn", False, "f"): [("w-e-", [17, 18, 19, 20, 1, 4, 5, 8], (), ("ubn", "mwe-"))],
+    ("ubn", False, "c"): [("wcavep", [*range(1, 9)], range(1, 9), ("ubn", "mwcavp"))],
+    ("sno", False, "f"): [("w-e-", [1, 4, 5, 8], (), ("sno", "mwe-"))],
+    ("sno", False, "c"): [("wcavep", [5, 6, 7, 8], range(1, 9), ("sno", "mwcavw")),
+                          ("wcveep", [5, 6, 7, 8], range(1, 9), ("sno", "mwcavy"))],
+    **{(e, True, k): v for e in ("tem", "ubn") for k, v in _WILD.items()}}
 
 
 # Decorative styles complete enough to build structures from, laid out like mods.CLIFFS.

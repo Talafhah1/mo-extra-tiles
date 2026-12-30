@@ -8,7 +8,7 @@ FILE = os.environ.get("FEATURES", os.path.join(ROOT, "features.ini"))
 SECTIONS = {"tem": "Temperate", "sno": "Snow", "urb": "Urban", "ubn": "NewUrban", "des": "Desert", "lun": "Lunar"}
 KINDS = {"lcn": "Natural", "lci": "Ice", "lcc": "Pavement", "ldw": "SnowyPavement", "ldg": "UrbanGrass", "lgp": "LatPavement",
          "lgg": "LatGrass", "lgr": "RedPavement", "ldb": "RedBrick", "ldp": "RedBrick", "lds": "SteelPlate",
-         "ldx": "Extras", "ldr": "Extras"}
+         "ldx": "Extras", "ldr": "Extras", "lgd": "DarkGrass", "lgb": "RedBrick RedPavement"}
 WHOLE = {"ldnf": "Waterfalls", "ldcf": "Waterfalls", "ldnc": "Caves", "ldcc": "Caves"}
 PARTS = {"l": "Level2", "w": "Level2 Water", "m": "Level2", "n": "Level2", "t": "Level2 Transitions",
          "u": "Level2 Transitions Water", "r": "Level2 Ramps", "a": "Level1", "b": "Level1 Water", "c": "Level3",
@@ -46,8 +46,13 @@ def needs(ext, prefix):
     if prefix.startswith("lx"):
         pair = next(p for p in MIXED[ext] if p[0] == prefix)
         ragged = ["MixedRagged"] if ext == "urb" and (ext, prefix) not in GRID else []
-        return ["Mixed", *ragged, *(KINDS[k] for k in pair[1:])]
-    return [WHOLE[prefix]] if prefix in WHOLE else [KINDS[prefix[:3]], *PARTS[prefix[3:]].split()]
+        return ["Mixed", *ragged, *(f for k in pair[1:] for f in KINDS[k].split())]
+    if prefix[1] in "13" and prefix[3] not in "fc":         # decorative walls: level, kind, part
+        return ["Level" + prefix[1], KINDS["ld" + prefix[2]], *["Water"] * (prefix[3] == "w")]
+    if prefix[1] in "1234":                                 # waterfalls and caves of any height: level, kind, which
+        own = KINDS["lg" + prefix[2]].split() if prefix[2] not in "nc" else []
+        return ["Level" + prefix[1], *own, {"f": "Waterfalls", "c": "Caves"}[prefix[3]]]
+    return [WHOLE[prefix]] if prefix in WHOLE else [*KINDS[prefix[:3]].split(), *PARTS[prefix[3:]].split()]
 
 
 def enabled(ext, prefix):

@@ -5,7 +5,7 @@ import re
 
 from decor import DECOR, INNER, OUTER, Walls, shapes_of
 from frames import Frames
-from heights import kinds
+from heights import extras, kinds
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets
 from pieces import _BACK, TIPS, _flat, _front_paths, corner_list
 from shores import OWN, shore_sets
@@ -157,6 +157,14 @@ def sets_with_shapes(ext, frames):
         add("ldbw", "Low Red Brick Water Cliffs", part("ldbw", first("ldbw", 1, 14)) + stone)
     if ext == "ubn":
         add("ldrl", "Low Paved Top Grass Cliffs", part("ldrl", walls["ldrl"]) + part("lccl", paved, backs))
+    # At 1 and 3 levels: the walls that make whole lines, with the back rims of the plain kind that has the same top.
+    rims = {"ldwm": "ldw", "ldwn": "lcc", "ldrl": "lcc"}
+    for prefix, name, d, level in extras(ext):
+        if d.prefix in rims:
+            kind = next(c for c in kinds(ext) if c.new == rims[d.prefix])
+            back = kind.new + {1: "a", 3: "c"}[level]
+            own = types_for(ext, prefix, names.get(prefix), walls[d.prefix], shifts=shifts[d.prefix])
+            add(prefix, name, own + part(back, plain_shapes(kind, kind.land, False), backs))
     for c in kinds(ext):
         if c.ground:
             plain(c, "l", "w", "r")

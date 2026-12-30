@@ -136,6 +136,8 @@ def lower(data, palette, path=None, braced=False, levels=2):
         for x, b in zip(run[:0:-1], back[::-1]):
             s = min(max(s + int(b[s]), 0), h)
             seam[x - 1] = s
+    cut = (take > 0) & (lo < h)                             # where the rock ends abruptly the seam cannot follow
+    seam[cut] = np.clip(seam, lo, hi)[cut]
 
     new, who, znew = np.zeros_like(pic), np.full((h, w), -1), np.zeros_like(zed)
     for x in range(w):
@@ -367,17 +369,18 @@ def wobble(seed, n, step):
 
 class Meadow:
     """Redraws natural slopes with the open ground's own texture, so that they fade into the ground above and below.
-    Mental Omega's plain slopes are one flat shade up to a hard edge. ground: pixels of the open ground's variants."""
+    Mental Omega's plain slopes are one flat shade up to a hard edge. ground: pixels of the open ground's variants;
+    usual: of the ground the slopes were drawn for, if that is another."""
     SHADE = .7                                              # how much of the slopes' light and shadow stays
 
-    def __init__(self, ground, slopes, rock, palette):
+    def __init__(self, ground, slopes, rock, palette, usual=None):
         self.palette, self.ground = palette.astype(float), ground
         self.at = np.full((CY, CX), -1)
         self.at[SPOT[:, 0], SPOT[:, 1]] = np.arange(len(SPOT))
         for y, x in np.argwhere(self.at < 0):               # the diamond's neighbours, for rounding at its rim
             self.at[y, x] = ((SPOT - (y, x)) ** 2).sum(1).argmin()
         plain = {k: self.palette[q[q > 0]] for k, d in slopes.items() for q in [Part(d, (0, 0)).pixels]}
-        base = np.concatenate([self.palette[g] for g in ground]).mean(0)
+        base = np.concatenate([self.palette[g] for g in usual or ground]).mean(0)
         self.light = {k: 1 + self.SHADE * (p.mean(0) / base - 1) for k, p in plain.items()}
         self.soil = {k: self.chances(p) for k, p in plain.items()}
         self.rock = self.chances(self.palette[np.concatenate([a[a > 0] for a in rock])])
@@ -441,10 +444,10 @@ class Meadow:
         return px, (ex, ey, self.paint(art, ex, ey, *where), z)
 
 
-def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, middle=False, ground=None):
+def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, middle=False, ground=None, usual=None):
     """Ramps up a low wall, see ramp_cells. dry: the straight pieces; slopes: {ramp type: TMP bytes of the plain slope}.
     big: for natural cliffs, the ten tiles of the matching big slope; rock and ramp then blend raggedly.
-    ground: pixels of the open ground there, see Meadow."""
+    ground, usual: see Meadow."""
     front, side, back, left = dry
     kit, rise = straight(dry, palette, squash, levels), levels * HALF
     u, v = (np.array([x for _, x in SPOT]) - 29.5) / 60, (SPOT[:, 0] - 14) / 30
@@ -454,7 +457,7 @@ def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, middle=F
         coarse = grain.random((4, CY // 3 + 2, CX // 4 + 2)).repeat(3, 1).repeat(4, 2)
         reach += .3 * coarse[:, SPOT[:, 0], SPOT[:, 1]] + .12 * grain.random(reach.shape)
     nearest = np.argmin(reach, 0)
-    meadow = Meadow(ground, slopes, [Part(front, (0, 1)).extra[2], Part(side, (1, 0)).extra[2]], palette) if big and ground else None
+    meadow = Meadow(ground, slopes, [Part(front, (0, 1)).extra[2], Part(side, (1, 0)).extra[2]], palette, usual) if big and ground else None
 
     def corner(ground, x, y):
         """Height of a cell's corner; x, y are 0 or 1 within the cell."""

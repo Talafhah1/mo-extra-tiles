@@ -11,8 +11,8 @@ from bridges import BRIDGE_SETS, bridge_sets
 from decor import DECOR, Walls, path_of, shapes_of
 from features import switches
 from frames import Frames, layout
-from grounds import regrounded, sloped
-from heights import STONE, build_kind, build_pair, kinds, pairs
+from grounds import BRICKS, PLAIN, bricks, regrounded, sloped
+from heights import STONE, build_features, build_kind, build_pair, kinds, pairs
 from lower import junctions, lower, small_ramps, straight_pieces
 from mixlib import write_mix
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets, variants
@@ -75,15 +75,25 @@ class Theater:
         self.ext, self.mixes = ext, mo.theater(ext)
         self.palette = load_palette(find(self.mixes, f"iso{ext}.pal"))
         self.frames, self.out, self.twins, self.made = Frames(mo), {}, {}, {}
-        self.ground = [Tmp(d).cells[0].pixels for _, d in variants(self.mixes, "clear01", ext)]
+        self.home = mo.theater("urb")
+        self.ground = self.open_ground()
+
+    def open_ground(self, c=None):
+        """Pixels of the ground round a kind of natural cliff, in all its variants."""
+        return [Tmp(d).cells[0].pixels for _, d in variants(self.mixes, (c and c.ground or "clear") + "01", self.ext)]
+
+    def urban(self, name, n):
+        return find(self.home, f"{name}{n:02d}.urb")
 
     def get(self, name, n):
         name, _, ground = name.partition("@")
         if ground:
             if (name, n, ground) not in self.made:
-                self.made[name, n, ground] = sloped(self.get, name, n, ground, self.palette) if name == "slope" else \
-                    regrounded(self.get, name, n, ground)
+                self.made[name, n, ground] = sloped(self.get, name, n, ground, self.palette, PLAIN[self.ext]) \
+                    if name in ("slope", "slpex") else regrounded(self, name, n, ground)
             return self.made[name, n, ground]
+        if name in BRICKS:
+            name, n = bricks(name, n)
         data = find(self.mixes, f"{name}{n:02d}.{self.ext}")
         if data is None:
             raise SystemExit(f"missing {name}{n:02d}.{self.ext}")
@@ -110,46 +120,61 @@ class Theater:
             self.add(c.new + kind, low, [self.frames.wall(self.ext, r, d, s, wet) for r, d, s in zip(real, low, shapes)])
             straight.append(straight_pieces(real))
         big = [self.get(c.big, i) for i in range(1, 11)] if c.big else None
-        self.joints(c.new, straight[0], straight[1], c.slopes, big)
+        self.joints(c.new, straight[0], straight[1], {k: self.get(c.slopes, k) for k in (1, 2, 3, 4)}, big, ground=self.open_ground(c))
 
-    def joints(self, prefix, dry, wet, slopes, big=None, tint=False):
+    def joints(self, prefix, dry, wet, slopes, big=None, ground=None):
         def add(kind, tiles):
             self.add(prefix + kind, tiles, self.frames.ramps(self.ext) if kind == "r" else
                      self.frames.junctions(self.ext, kind == "u"))
         add("t", junctions(dry, None, self.palette))
         if wet:
             add("u", junctions(dry, wet, self.palette))
-        slopes = {k: self.get(slopes, k) for k in (1, 2, 3, 4)}
-        if tint:
-            slopes = tinted(slopes, dry[0], self.palette)
-        add("r", small_ramps(dry, slopes, self.palette, big, ground=self.ground))
+        add("r", small_ramps(dry, slopes, self.palette, big, ground=ground, usual=self.ground))
 
-    def walls(self, d):
+    def walls(self, d, prefix=None, level=2):
         """One set of decorative cliffs."""
         low, twins = [], []
         for name, shapes, steel, *source in d.parts:
             count = shapes if isinstance(shapes, int) else len(shapes)
             for i in range(1, count + 1):
                 real, shape = self.get(name, i), None if isinstance(shapes, int) else shapes[i - 1]
+                if shape is False:                          # left out
+                    continue
                 path = path_of(shape) if shape else None
                 if isinstance(shapes, int):
                     path = across(real)
                 elif path:
                     dx, dy = self.frames.shift(real, shape, d.wet)
                     path = [(x + dx, y + dy) for x, y in corner_list(path)]
-                low.append(lower(real, self.palette, path, i in steel))
-                twins.append(self.frames.feature(self.ext, source[0], i, real, path) if source else
-                             self.frames.wall(self.ext, real, low[-1], shape, d.wet))
-        self.add(d.prefix, low, twins)
+                low.append(lower(real, self.palette, path, i in steel, level))
+                twins.append(self.frames.feature(self.ext, source[0], i, real, path, level) if source else
+                             self.frames.wall(self.ext, real, low[-1], shape, d.wet, level))
+        self.add(prefix or d.prefix, low, twins)
+
+    def features(self, prefix, parts, level):
+        """Waterfalls and caves of any height, see heights.features."""
+        low, twins = [], []
+        for name, numbers, squash, source in parts:
+            for n in numbers:
+                real = self.get(name, n)
+                path = across(real)
+                low.append(real if level == 4 else lower(real, self.palette, path, n in squash, level))
+                twins.append(self.frames.feature(self.ext, source, n, real, path, level))
+        self.add(prefix, low, twins)
+
+    def straights(self, d):
+        """What the joints of a decorative cliff are made of: straight walls on land and in water, slopes."""
+        tiles = lambda spec: [self.get(name, i) for name, a, b in spec for i in range(a, b + 1)]
+        dry, slopes = straight_pieces(tiles(d.dry)), {k: self.get(d.slopes, k) for k in (1, 2, 3, 4)}
+        if d.plain_back:
+            dry[2:] = dry[:2]
+            slopes = tinted(slopes, dry[0], self.palette)
+        return dry, straight_pieces(tiles(d.wet)) if d.wet else None, slopes
 
     def style(self, d):
         """Low-to-high pieces and ramps of a decorative cliff."""
-        tiles = lambda spec: [self.get(name, i) for name, a, b in spec for i in range(a, b + 1)]
-        dry = straight_pieces(tiles(d.dry))
-        if d.plain_back:
-            dry[2:] = dry[:2]
-        self.joints(d.prefix, dry, straight_pieces(tiles(d.wet)) if d.wet else None, d.slopes,
-                    tint=d.plain_back)
+        dry, wet, slopes = self.straights(d)
+        self.joints(d.prefix, dry, wet, slopes)
 
 
 def build(job):
@@ -172,6 +197,8 @@ def build(job):
         build_kind(t, c)
     elif part == "pair":
         build_pair(t, *pairs(ext)[i])
+    elif part == "features":
+        build_features(t)
     else:
         for prefix, _, tiles, twins, _ in bridge_sets(ext, t.mixes, t.palette):
             t.add(prefix, tiles, twins)
@@ -181,6 +208,7 @@ def build(job):
 def jobs(ext):
     return [(ext, "first", 0)] + [(ext, "kind", i) for i in range(len(kinds(ext)))] + \
         [(ext, "pair", i) for i in range(len(pairs(ext)))] + [(ext, "bridges", 0)] * bool(BRIDGE_SETS.get(ext)) + \
+        [(ext, "features", 0)] + \
         [(ext, "ground", 0)] * bool(edges.ground_sets(ext)) + \
         [(ext, "shore", i) for i in range(len(shores.shore_sets(ext)))]
 
@@ -200,8 +228,10 @@ def assemble(ext, parts, ground):
     n, total = len(tilesets(ini)), 0
     text = ini.rstrip() + "\n\n;;;LOW CLIFFS;;;\n\n".replace("\n", "\r\n")
     seen, notes = [], []
-    # Each version's sets, then its framework twins: maps keep their tile numbers.
-    for sets in (own_sets(ext, True), own_sets(ext)[len(own_sets(ext, True)):]):
+
+    def cliffs(sets):
+        """One version's sets, then its framework twins: maps keep their tile numbers."""
+        nonlocal n, text, seen
         shared, frames = {}, []                             # sets that look alike in framework mode share a twin
         for k, (prefix, name, count) in enumerate(sets, n):
             assert len(twins[prefix]) == count < 100, (ext, prefix, count, len(twins[prefix]))
@@ -219,7 +249,8 @@ def assemble(ext, parts, ground):
         notes.append(f"{sum(c for _, _, c in sets)} in sets {n}-{n + len(sets) - 1}, framework to {n + len(sets) + len(frames) - 1}")
         seen += [p for p, _, _ in sets]
         n += len(sets) + len(frames)
-    assert sorted(seen) == sorted(twins), (ext, set(seen) ^ set(twins))
+    cliffs(own_sets(ext, 1))
+    cliffs(own_sets(ext, 2))
     if ground:                                              # flat, so they look the same in framework mode
         files |= ground
         sets, coasts = edges.ground_sets(ext), shores.shore_sets(ext)
@@ -238,9 +269,13 @@ def assemble(ext, parts, ground):
             text += shores.SECTION.format(n=k, name=name, file=prefix, count=count, frame=twin).replace("\n", "\r\n")
         if coasts:
             notes.append(f"{sum(c for _, _, c in coasts)} shoreline pieces in sets {n}-{n + len(coasts) - 1}")
+        n += len(coasts)
         on = [(p, ground) for p, ground, _, _ in shores.SHORES[ext]] if coasts else []
         if sets and switches(ext)["AutomaticGround"]:
             text = re.sub(r"(?m)^\[General\][^\n]*\n", lambda m: m[0] + "\r\n".join(edges.automatic(ext, text, on)) + "\r\n", text, count=1)
+    if more := own_sets(ext, 3):
+        cliffs(more)
+    assert sorted(seen) == sorted(twins), (ext, set(seen) ^ set(twins))
     for name in files:
         if find(mixes, name):
             raise SystemExit(f"{name} is already a Mental Omega tile")

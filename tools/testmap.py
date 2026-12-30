@@ -33,17 +33,27 @@ class Ground:
         return (g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v
 
 
+def sets_for(ext, version):
+    """The sets of the maps for a version. A few of version 3 go with those of version 2."""
+    old, new = own_sets(ext, 2), own_sets(ext, 3)
+    few = old and sum(n for _, _, n in new) < 300
+    return old + new * bool(few) if version == 2 else [] if few else new
+
+
 def later_maps(ext):
-    """How many maps the later tiles need: Mental Omega's map renderer runs out of memory on huge ones."""
-    tiles = sum(n for _, _, n in own_sets(ext)[len(own_sets(ext, True)):])
-    return tiles and 1 + tiles // 1000
+    """[(version, part, parts)] of the maps the later tiles need: Mental Omega's map renderer runs out of memory on huge ones."""
+    out = []
+    for version in (2, 3):
+        if tiles := sum(n for _, _, n in sets_for(ext, version)):
+            out += [(version, k, 1 + tiles // 1000) for k in range(1 + tiles // 1000)]
+    return out
 
 
-def later_part(ext, k):
-    sets = own_sets(ext)[len(own_sets(ext, True)):]
+def later_part(ext, version, k, parts):
+    sets = sets_for(ext, version)
     total, out, count = sum(n for _, _, n in sets), [], 0
     for s in sets:
-        if count * later_maps(ext) // total == k - 1:
+        if count * parts // total == k:
             out.append(s)
         count += s[2]
     return out
@@ -57,6 +67,7 @@ def make(job):
     """job: (theater, 0 for the map of version 1.0's tiles, 1 and up for those with what came later)"""
     ext, later = job
     ini_name, theater, _ = THEATERS[ext]
+    version, part, parts = later_maps(ext)[later - 1] if later else (1, 0, 1)
     dist = os.path.join(ROOT, "dist")
     with open(os.path.join(dist, ini_name), encoding="latin-1") as h:
         ini = h.read()
@@ -66,16 +77,16 @@ def make(job):
         if count:
             first.setdefault(name, start)
     space = ext == "lun"                                    # no water there
-    kits = [Kit(c) for c in (cliff_kinds(ext) if later else CLIFFS[ext] + STRUCTURES.get(ext, []))
-            if complete(ext, c.new, not later)]
-    old = own_sets(ext, True)
-    new_tiles = [(p, i) for p, _, n in (later_part(ext, later) if later else old) for i in range(1, n + 1)]
+    kits = [Kit(c) for c in (cliff_kinds(ext, version) if later else CLIFFS[ext] + STRUCTURES.get(ext, []))
+            if complete(ext, c.new, None if later else 1)]
+    old = own_sets(ext, 1)
+    new_tiles = [(p, i) for p, _, n in (later_part(ext, version, part, parts) if later else old) for i in range(1, n + 1)]
     for name, n in [(p, i) for p, _, n in own_sets(ext) for i in range(1, n + 1)] + [t for k in kits for t in k.land + k.water] + [("shore", i) for i in range(1, 43) if not space]:
         t = Tmp(look(mixes, name, n, ext))
         shapes[name, n] = [(c.index % t.w, c.index // t.w, c.height, bool((c.pixels == 0).all())) for c in t.cells]
     f = Terraces(shapes)
-    plan = scenes(ext, [k.cliffs for k in kits]) if later else []
-    plan = plan[later - 1::later_maps(ext)] if later else []
+    plan = scenes(ext, [k.cliffs for k in kits], version) if later else []
+    plan = plan[part::parts]
 
     # Three showcases per kind of cliff (two without water walls); the bases take two opposite corners.
     shows = len(plan) if later else sum(3 if k.water else 2 for k in kits)
@@ -160,12 +171,14 @@ def make(job):
     floors = []
     for kit in kits:
         if kit.new in FLOORED:
-            tile = next(s[3] for s in sets if s[1] == paving(mixes, sets, kit, ext))
+            tiles = [s[3] for s in sets if s[1] == paving(mixes, sets, kit, ext)]
+            tile = tiles[-1 if kit.new == "lgd" else 0]     # the second dark grass stays as it is next to other sets
             floors.append((tile, [(box, apron) for box, apron, new in f.boxes if new == kit.new]))
-    ground(grid, f, ini, sets, busy, rng, floors, 0 if space else TOP + rows * slot, ext == "urb")
+    ground(grid, f, ini, sets, busy, rng, floors, 0 if space else TOP + rows * slot, ext == "urb",
+           bare=grid.overlay if version == 3 else ())      # rare soil under ore crashes Mental Omega's map renderer
     title = {"ubn": "New Urban"}.get(ext, theater.title())
     path = os.path.join(dist, "maps", f"lowcliffs_{file_name(ext)}{later + 1 if later else ''}.map")
-    write_map(path, grid, theater, f"[2] Cliff Showcase {' BCD'[later] + ' ' if later else ''}({title})", starts)
+    write_map(path, grid, theater, f"[2] Cliff Showcase {' BCDEFGHIJ'[later] + ' ' if later else ''}({title})", starts)
     seen = {(n, k) for n, k, *_ in f.tiles.values()} & set(new_tiles)
     return (f"{os.path.basename(path)}: {W}x{h}, {len(grid.cells)} cells, {len(new_tiles)} new tiles on show, "
             f"{len(seen)} of them in structures, {fields} ore mines, {len(grid.terrain) - fields} trees, "
@@ -197,9 +210,10 @@ def index_of(mixes, name, n, ext, cx, cy):
     return cy * _WIDTHS[ext, name, n] + cx
 
 
-def ground(grid, f, ini, sets, busy, rng, floors, trees, urban, base=0):
+def ground(grid, f, ini, sets, busy, rng, floors, trees, urban, base=0, bare=()):
     """Fill what is left: matching ground round the walled showcases, specks of other soil with blended edges, and trees
-    down to the given row. base: height of the open ground."""
+    down to the given row. base: height of the open ground. bare: cells that get no
+    specks."""
     free = {c for c, v in grid.cells.items() if v is None}
     height = {c: f.ground(c) for c in free}
     edge = Ground(5, 4)
@@ -215,7 +229,7 @@ def ground(grid, f, ini, sets, busy, rng, floors, trees, urban, base=0):
     clear = sets[general(ini, "ClearTile")][3]
     kinds, noise = {}, Ground(9, 2)                         # specks of a cell or two, never big patches
     open_ground = {c for c in free if c not in paved and height[c] == base}
-    calm = {c for c in open_ground if all((c[0] + i, c[1] + j) in open_ground for i in (-1, 0, 1) for j in (-1, 0, 1))}
+    calm = {c for c in open_ground if c not in bare and all((c[0] + i, c[1] + j) in open_ground for i in (-1, 0, 1) for j in (-1, 0, 1))}
     for c in calm:
         a = noise(*c)
         kinds[c] = "Rough" if a > .82 else "Sand" if a < .16 else None
@@ -241,7 +255,7 @@ def ground(grid, f, ini, sets, busy, rng, floors, trees, urban, base=0):
 
 def main():
     os.makedirs(os.path.join(ROOT, "dist", "maps"), exist_ok=True)
-    todo = [(e, k) for e in sys.argv[1:] or THEATERS for k in range(later_maps(e) + 1) if k or own_sets(e, True)]
+    todo = [(e, k) for e in sys.argv[1:] or THEATERS for k in range(len(later_maps(e)) + 1) if k or own_sets(e, 1)]
     for e in sys.argv[1:] or THEATERS:                      # an earlier selection may have needed more maps
         for f in glob.glob(os.path.join(ROOT, "dist", "maps", f"lowcliffs_{file_name(e)}*.map")):
             os.remove(f)

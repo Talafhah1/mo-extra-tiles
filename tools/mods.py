@@ -49,6 +49,17 @@ CLIFFS = {
 LAT = [Cliffs("LAT Pavement", "lgp", (("cliff@clear", 40),), (("wcliff@clear", 28),)),
        Cliffs("LAT Grass", "lgg", (("cliff@green", 40),), (("wcliff@green", 28),), slopes="gslop"),
        Cliffs("Red Pavement", "lgr", (("cliff@pvclr", 40),), (("wcliff@pvclr", 28),), slopes="slope@pvclr")]
+# After version 2.0: the same for other theaters, natural cliffs on dark grass, and red brick in the 40-tile order (see grounds.BRICKS).
+MORE = {
+    "tem": [Cliffs("Dark Grass", "lgd", (("cliff@ruff", 40),), (("wcliff@ruff", 28),), big="ramp")],
+    "sno": [Cliffs("Red Pavement", "lgr", (("cliffp@pvred", 39), ("cliffq@pvred", 24)), (("wclifp@pvred", 39),), 3, "slpex@pvred")],
+    "urb": [Cliffs("Red Brick Red Pavement", "lgb", (("brickp@pvclr", 40),), (("wbrick@pvclr", 22),), slopes="slope@pvclr"),
+            Cliffs("Red Brick Grass", "ldb", (("brickg", 40),), (), slopes="gslop"),
+            Cliffs("Red Brick Pavement", "ldp", (("brickp", 40),), (("wbrick", 22),))],
+    "ubn": [Cliffs("Red Pavement", "lgr", (("cliff@pvclr", 40),), (("wcliff@pvclr", 28),), slopes="slpex@pvclr"),
+            Cliffs("Urban Grass", "lgg", (("cliff@greenu", 40),), (("wcliff@greenu", 28),), slopes="slpex@greenu"),
+            Cliffs("Dark Grass", "lgd", (("cliffx@ruff", 40),), (("wclifx@ruff", 28),), big="rampx")],
+}
 JOINTS = 24                                                 # low-to-high tiles per set
 RAMPS = 8
 
@@ -100,23 +111,30 @@ def general(ini, key):
     return int(re.search(r"(?m)^%s=(\d+)" % key, ini)[1])
 
 
-def own_sets(ext, first=False):
-    """[(file prefix, set name, count)] of what features.ini asks for, in ini order. first: version 1.0's only."""
+def own_sets(ext, version=None):
+    """[(file prefix, set name, count)] of what features.ini asks for, in ini order. version: 1, 2 or 3 for only what came
+    with it."""
     from features import enabled
-    return [s for s in all_sets(ext, first) if enabled(ext, s[0])]
+    return [s for s in all_sets(ext, version) if enabled(ext, s[0])]
 
 
-def complete(ext, start, first=False):
-    """Whether no tileset is left out whose name starts like this. first: only look at version 1.0's."""
+def complete(ext, start, version=None):
+    """Whether no tileset is left out whose name starts like this. version: only look at what came with it."""
     from features import enabled
-    return all(enabled(ext, p) for p, _, _ in all_sets(ext, first) if p.startswith(start))
+    return all(enabled(ext, p) for p, _, _ in all_sets(ext, version) if p.startswith(start))
 
 
-def all_sets(ext, first=False):
-    """Every set there can be; only ever append."""
-    from decor import DECOR, Walls
-    from heights import later_sets
+def all_sets(ext, version=None):
+    """Every set there can be; only ever append. Version 3 follows on the ground transitions and shorelines, which came with 2."""
     from bridges import BRIDGE_SETS
+    from heights import later_sets, newest_sets
+    return (first_sets(ext) if version in (None, 1) else []) + \
+        (later_sets(ext) + list(BRIDGE_SETS.get(ext, [])) if version in (None, 2) else []) + \
+        (newest_sets(ext) if version in (None, 3) else [])
+
+
+def first_sets(ext):
+    from decor import DECOR, Walls
     out = []
     for c in CLIFFS[ext]:
         out += [(c.new + "l", f"Low {c.label} Cliffs", sum(n for _, n in c.land)),
@@ -132,4 +150,4 @@ def all_sets(ext, first=False):
             if d.wet:
                 out.append((d.prefix + "u", f"{d.name} Water Low-To-High Cliffs", JOINTS))
             out.append((d.prefix + "r", f"Low {d.name} Cliff Ramps", RAMPS))
-    return out if first else out + later_sets(ext) + list(BRIDGE_SETS.get(ext, []))
+    return out

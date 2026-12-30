@@ -113,13 +113,17 @@ class Terraces(Site):
             x += length
 
 
-def scenes(ext, cliffs):
-    """What the second test map of a theater shows: [(kind of scene, its arguments)]."""
+def scenes(ext, cliffs, version):
+    """What the test maps for later versions show: [(kind of scene, its arguments)]."""
     out = []
     for i, c in enumerate(cliffs):
         steps = [(1, 2, 0), (2, 3, 0), (3, 4, 1)] if len(cliffs) == 1 else \
             ([(1, 2, 0), (3, 4, 1)], [(2, 3, 0), (1, 2, 1)])[i % 2]
-        out += [("mesa", c, lo, hi, bool(wet and c.water)) for lo, hi, wet in steps] + [("hill", c)]
+        if c.ground or version == 2:                        # the others lack rims at 2 levels
+            out += [("mesa", c, lo, hi, bool(wet and c.water)) for lo, hi, wet in steps]
+        out.append(("hill", c))
+    if version == 3:
+        return out
     out += [("mix", pair, 2 + i % 2) for i, pair in enumerate(pairs(ext)[:2 if ext == "sno" else None])
             if complete(ext, pair[0]) and pair[1] in cliffs and pair[2] in cliffs]
     for name, title, _ in BRIDGE_SETS.get(ext, []) if cliffs and complete(ext, "lb") else ():

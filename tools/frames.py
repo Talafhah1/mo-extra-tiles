@@ -167,12 +167,12 @@ class Frames:
         path = [(x + dx, y + dy) for x, y in corner_list(path)] if path else None
         return self.finish(lower(data, self.palette, path, bool(path), levels), ext)
 
-    def feature(self, ext, source, n, real, path):
+    def feature(self, ext, source, n, real, path, levels=2):
         """The low twin of a waterfall or cave: the framework tile of its number, or else the next of its size."""
         for k in (n, n + 1):
             made = fit(self.get(*source, k), real)
             if made and made[1] == (0, 0):
-                return self.finish(lower(made[0], self.palette, path, True), ext)
+                return self.finish(lower(made[0], self.palette, path, True, levels), ext)
         raise SystemExit(f"{ext}: no {source[1]} tile is laid out like number {n}")
 
     def shift(self, real, shape, wet):

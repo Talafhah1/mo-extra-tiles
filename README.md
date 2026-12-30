@@ -1,13 +1,15 @@
 # Extra tiles for Mental Omega 3.3.6
 
-More terrain for map makers, in all six theaters, made from Mental Omega's own art. 11791 tiles:
+More terrain for map makers, in all six theaters, made from Mental Omega's own art. 17233 tiles:
 
 - **Low cliffs**: Mental Omega's 4-level cliffs at 1, 2 and 3 levels, on land and in water, with ramps and with pieces that
   join heights and kinds
+- **The same cliffs on other grounds**: LAT pavement, LAT grass, red pavement and dark grass, 1 to 4 levels high
 - **Ground transitions**: soft edges for 72 pairs of grounds that Mental Omega has none for
 - **Shorelines** for 32 grounds that could not meet water until now
 - **Low bridges** in concrete and wood (not for Lunar)
-- **Decorative cliffs**, 2 levels high: brick, steel plate, docks, beaches, waterfalls, caves
+- **Waterfalls and water caves** at every height and for those other grounds
+- **Decorative cliffs** at 1, 2 and 3 levels: brick, steel plate, docks, beaches, square corners
 
 ![Ground transitions](docs/ground.jpg)
 
@@ -78,7 +80,12 @@ The land and water sets are numbered like Mental Omega's full-height originals. 
   and 3 levels. Widen natural ramps with these: Mental Omega's plain slopes do not match the ends.
 - **Mixed pieces** turn one kind of cliff into another. Urban has them along the grid and ragged. The ragged ones of the other
   theaters may need some cleaning up by hand.
-- **Urban** also has cliffs for the ground you paint: LAT pavement, LAT grass and red pavement, 1 to 4 levels high.
+- **Other grounds**: some cliffs also come on ground that you paint, 1 to 4 levels high. Urban has LAT pavement, LAT grass, red
+  pavement, and red brick on red pavement. New Urban has red pavement, Urban grass and dark grass, Snow has red pavement,
+  Temperate has dark grass.
+  Paint round the dark grass ones with `LAT Dark Grass B`; the first set gets a pale outline next to them.
+- **Waterfalls** for those grounds are only the ends, first with planks along the bank, then with an earth bank where there is
+  one. The water between them is the same for all grounds: take it from the theater's other waterfalls.
 - **Framework mode** works: every cliff names its twin, so low walls show up joined to each other and to the high ones.
 
 ![Framework mode](docs/framework.png)
@@ -101,7 +108,7 @@ overlay `ICE01`, which shares its file name with a tile.
 
 ## Set numbers
 
-Everything comes after Mental Omega's own sets, and nothing from 1.0 has moved, so older maps keep working.
+Everything comes after Mental Omega's own sets, and nothing from earlier versions has moved, so older maps keep working.
 
 | Theater | Cliffs, 2 levels | Decorative | Other heights | Mixed | Bridges | Ground transitions | Second grounds | Shorelines |
 |---|---|---|---|---|---|---|---|---|
@@ -112,12 +119,23 @@ Everything comes after Mental Omega's own sets, and nothing from 1.0 has moved, 
 | Desert | 196-200 sand, 201-205 pavement | 206-211 | 223-230 sand, 231-238 pavement | 239 | 240-242 | 255-265 | 266-271 | 272-278 |
 | Lunar | 162-166 dirt, 167-171 pavement | 172-173 | 183-190 dirt, 191-198 pavement | 199 | | 213-219 | 220-227 | |
 
+New since 2.0, behind all of those:
+
+| Theater | Cliffs on other grounds | Brick and steel | Waterfalls and caves, 1 and 3 levels | Waterfalls and caves on other grounds | Decorative, 1 and 3 levels |
+|---|---|---|---|---|---|
+| Temperate | 156-170 dark grass | | 171-174 | 175-182 dark grass | |
+| Snow | 308-322 red pavement | 339-344 steel plate | 323-330 | 331-338 red pavement | 345-352 |
+| Urban | 352-366 red brick on red pavement | 367-372 red brick on grass, 373-380 on pavement | 381-384 | 385-392 LAT pavement, 393-400 LAT grass, 401-408 red pavement | 409-418 |
+| New Urban | 334-348 red pavement, 349-363 Urban grass, 364-378 dark grass | | 379-386 | 387-394 red pavement, 395-402 Urban grass, 403-410 dark grass | 411-416 |
+| Desert | | | 279-286 | | 287-290 |
+| Lunar | | | 228-229 | | 230-231 |
+
 The numbers left out are framework twins. The order inside the groups:
 
 - **2 levels**: land, water, low-to-high, low-to-high in water, small ramps
 - **Other heights**: 1 level on land and in water, 3 levels on land and in water, 1-to-2, 2-to-3 and 3-to-4 level joints, ramps.
   Urban grass has no water sets.
-- **LAT and red pavement**: 2 levels on land and in water, 4 levels on land and in water, low-to-high on land and in water, small
+- **LAT, red pavement and dark grass**: 2 levels on land and in water, 4 levels on land and in water, low-to-high on land and in water, small
   ramps, then the same eight
 - **Urban's mixed sets**: 297 and 298 pavement and Urban grass, 299 and 300 LAT pavement and LAT grass (each along the grid, then
   ragged), 301 LAT pavement and red pavement, 302 red pavement and LAT grass
@@ -126,7 +144,8 @@ The numbers left out are framework twins. The order inside the groups:
 
 - `ground_*.map` show the ground transitions of each theater.
 - `shore_*.map` have a lake in each ground with a new shoreline.
-- `lowcliffs_*.map` show the cliffs and bridges; those with a number have what is new since 1.0.
+- `lowcliffs_*.map` show the cliffs and bridges; those with a number have what is new since 1.0, the highest ones what is new
+  since 2.0.
 - `lowcliffs_rivercrossing.map` is a 2v2 for New Urban, meant for playing:
 
 ![River Crossing](docs/rivercrossing.jpg)
@@ -161,7 +180,7 @@ How it works:
 
 - `lower.py` takes 15, 30 or 45 of the 60 pixels out of each wall, along the seam where the picture above and below match best.
   Steel-braced walls are squashed instead, which keeps their crosses whole. Ramps and joints are put together from the same walls.
-- `heights.py`, `joins.py`, `grounds.py` and `decor.py` say which cliffs there are, join the mixed ones, and put Urban's on other
+- `heights.py`, `joins.py`, `grounds.py` and `decor.py` say which cliffs there are, join the mixed ones, and put cliffs on other
   ground. `frames.py` makes the framework twins, `bridges.py` turns bridge overlays into tiles.
 - `edges.py` fills the outlines of two of Mental Omega's own transition sets with other grounds. Paved ones get a lit and a shaded
   rim.
