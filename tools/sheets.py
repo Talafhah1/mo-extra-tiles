@@ -6,6 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from edges import ground_sets
 from heights import kinds
 from mixlib import Mix
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets
@@ -61,6 +62,7 @@ def theater(ext):
     pages.append(("mixed", "where one kind of cliff turns into another, at 1, 2, 3 and 4 levels",
                   [t for t in new if t[0].startswith("lx")]))
     pages.append(("bridges", "low bridges", [t for t in new if t[0].startswith("lb")]))
+    pages.append(("ground", "soft edges between grounds", ground_sets(ext)))
     with open(os.path.join(ROOT, "dist", THEATERS[ext][0]), encoding="latin-1") as f:
         frames = [(f, n, c) for n, f, c, _ in tilesets(f.read()) if f[1:] in {p for p, _, _ in own_sets(ext)}]
     first = {"m" + p for p, _, _ in old}

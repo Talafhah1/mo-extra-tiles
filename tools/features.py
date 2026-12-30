@@ -23,8 +23,9 @@ def switches(ext):
     ini.optionxform = str
     with open(FILE, encoding="utf-8") as f:
         ini.read_file(f)
-    known = {p for v in (*KINDS.values(), *WHOLE.values(), *PARTS.values()) for p in v.split()} | {"Mixed", "MixedRagged", "Bridges"}
-    out = dict.fromkeys(known, True)
+    known = {p for v in (*KINDS.values(), *WHOLE.values(), *PARTS.values()) for p in v.split()} | \
+        {"Mixed", "MixedRagged", "Bridges", "GroundTransitions", "AutomaticGround"}
+    out = dict.fromkeys(known, True) | {"AutomaticGround": False}
     for section in ini.sections():
         if section not in ("All", *SECTIONS.values()):
             raise SystemExit(f"{FILE}: there is no theater called {section}")
