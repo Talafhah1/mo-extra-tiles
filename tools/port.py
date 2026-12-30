@@ -10,7 +10,7 @@ from frames import Frames, layout
 from heights import build_kind, build_pair, kinds, pairs
 from lower import junctions, lower, small_ramps, straight_pieces
 from mixlib import write_mix
-from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets
+from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets, variants
 from pieces import braced, corner_list, numbered, rims
 from tmplib import Tmp, load_palette
 
@@ -69,6 +69,7 @@ class Theater:
         self.ext, self.mixes = ext, mo.theater(ext)
         self.palette = load_palette(find(self.mixes, f"iso{ext}.pal"))
         self.frames, self.out, self.twins = Frames(mo), {}, {}
+        self.ground = [Tmp(d).cells[0].pixels for _, d in variants(self.mixes, "clear01", ext)]
 
     def get(self, name, n):
         data = find(self.mixes, f"{name}{n:02d}.{self.ext}")
@@ -109,7 +110,7 @@ class Theater:
         slopes = {k: self.get(slopes, k) for k in (1, 2, 3, 4)}
         if tint:
             slopes = tinted(slopes, dry[0], self.palette)
-        add("r", small_ramps(dry, slopes, self.palette, big))
+        add("r", small_ramps(dry, slopes, self.palette, big, ground=self.ground))
 
     def walls(self, d):
         """One set of decorative cliffs."""

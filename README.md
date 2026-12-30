@@ -89,7 +89,8 @@ Snow and Lunar crash that editor on Mental Omega's own files, with or without th
 
 `tools/lower.py` takes 15, 30 or 45 of the 60 pixels out of each wall, along the seam where the picture above and below
 match best, so rim and foot keep Mental Omega's art. Steel-braced walls are squashed instead, which keeps their crosses whole.
-Transitions and ramps are put together from the same walls, rims and slopes. `tools/decor.py` lists the decorative cliffs,
+Transitions and ramps are put together from the same walls, rims and slopes.
+Natural slopes are redrawn with the open ground's texture, so they fade into it. `tools/decor.py` lists the decorative cliffs,
 and `tools/frames.py` makes the framework twins from Mental Omega's own framework cliffs. `tools/heights.py` says which
 heights, wide ramps and mixed pieces there are, and `tools/bridges.py` turns Mental Omega's bridge overlays into tiles.
 

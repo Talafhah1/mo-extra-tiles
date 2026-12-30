@@ -87,7 +87,7 @@ def build_kind(t, c):
     big = [t.get(c.big, i) for i in range(1, 11)] if c.big else None
     tiles, twins = [], []
     for level, widths in ((1, (0,)), (3, (0,)), (1, WIDE), (2, WIDE), (3, WIDE)):
-        tiles += small_ramps(land, slopes, t.palette, big, levels=level, widths=widths)
+        tiles += small_ramps(land, slopes, t.palette, big, levels=level, widths=widths, ground=t.ground)
         twins += t.frames.ramps(t.ext, level, widths)
     t.add(c.new + "h", tiles, twins)
 

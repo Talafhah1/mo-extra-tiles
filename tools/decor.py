@@ -129,7 +129,7 @@ DECOR = {
 # Decorative styles complete enough to build structures from, laid out like mods.CLIFFS.
 STRUCTURES = {
     "sno": [Cliffs("Snowy Pavement", "ldw", (("cliffh", 39), ("cliffg", 24)), (("wclifh", 39),), 3)],
-    "urb": [Cliffs("Urban Grass", "ldg", (("gliff", 40),), ())],
+    "urb": [Cliffs("Urban Grass", "ldg", (("gliff", 40),), (), slopes="gslop")],
 }
 
 

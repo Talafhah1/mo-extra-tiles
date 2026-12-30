@@ -368,9 +368,86 @@ def wobble(seed, n, step):
     return np.interp(np.arange(n), np.arange(0, n + step, step), rng.random(len(np.arange(0, n + step, step))))
 
 
-def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, widths=(0,)):
+class Meadow:
+    """Redraws natural slopes with the open ground's own texture, so that they fade into the ground above and below.
+    Mental Omega's plain slopes are one flat shade up to a hard edge. ground: pixels of the open ground's variants."""
+    SHADE = .7                                              # how much of the slopes' light and shadow stays
+
+    def __init__(self, ground, slopes, rock, palette):
+        self.palette, self.ground = palette.astype(float), ground
+        self.at = np.full((CY, CX), -1)
+        self.at[SPOT[:, 0], SPOT[:, 1]] = np.arange(len(SPOT))
+        for y, x in np.argwhere(self.at < 0):               # the diamond's neighbours, for rounding at its rim
+            self.at[y, x] = ((SPOT - (y, x)) ** 2).sum(1).argmin()
+        plain = {k: self.palette[q[q > 0]] for k, d in slopes.items() for q in [Part(d, (0, 0)).pixels]}
+        base = np.concatenate([self.palette[g] for g in ground]).mean(0)
+        self.light = {k: 1 + self.SHADE * (p.mean(0) / base - 1) for k, p in plain.items()}
+        self.soil = {k: self.chances(p) for k, p in plain.items()}
+        self.rock = self.chances(self.palette[np.concatenate([a[a > 0] for a in rock])])
+        used = np.unique(np.concatenate([*ground, *(Part(d, (0, 0)).pixels for d in slopes.values())]))
+        self.colours = used[used > 0]
+
+    def chances(self, rgb):
+        """For each palette entry, how common colours like it are."""
+        near = np.exp(-((self.palette[:, None] - rgb[None, ::7]) ** 2).sum(2) / 300)
+        return np.log(near.mean(1) + 1e-4)
+
+    def paint(self, art, x0, y0, kind, rise, levels, seed, stones):
+        """art: pixels whose corner is at (x0, y0) in the cell; stones: it has rubble, which stays."""
+        rows, cols = np.nonzero(art)
+        sx, sy = cols + x0 + .5, rows + y0 + .5
+        a, b = (sx - CX / 2) / (CX / 2), sy / HALF          # the point of the slope that shows there
+        if kind == 4:
+            y = (b + 1 - a) / 3
+            x = y + a
+        elif kind == 3:
+            x = (b + 1 + a) / 3
+            y = x - a
+        elif kind == 1:
+            y = b
+            x = y + a
+        else:
+            x = b
+            y = x - a
+        up = np.clip((rise + np.clip(_UP[kind](x, y), 0, 1)) / levels, 0, 1)
+        rng = np.random.default_rng(seed)
+        coarse = rng.random((40, 40))[(rows // 3) % 40, (cols // 5) % 40]
+        edge = np.minimum(up, 1 - up) * levels + .30 * (coarse - .5) + .15 * (rng.random(len(rows)) - .5)
+        shade = np.clip(edge / .55, 0, 1)
+        shade = (shade * shade * (3 - 2 * shade))[:, None]
+        u, v = x % 1, y % 1
+        spot = self.at[np.clip(HALF * (u + v), 0, CY - 1).astype(int),
+                       np.clip(CX / 2 * (1 + u - v), 0, CX - 1).astype(int)]
+        variant = rng.integers(len(self.ground))
+        want = self.palette[self.ground[variant][spot]] * (1 + (self.light[kind] - 1) * shade)
+        new = self.colours[((want[:, None] - self.palette[None, self.colours]) ** 2).sum(2).argmin(1)]
+        out = art.copy()
+        if stones:                                          # by colour, judged over a few pixels
+            score = np.zeros(art.shape)
+            score[rows, cols] = (self.rock - self.soil[kind])[art[rows, cols]]
+            pad = np.pad(score, 2)
+            score = sum(pad[i:i + art.shape[0], j:j + art.shape[1]] for i in range(5) for j in range(5)) / 25
+            soil = score[rows, cols] < .3
+            out[rows[soil], cols[soil]] = new[soil]
+        else:
+            out[rows, cols] = new
+        return out
+
+    def part(self, part, *where):
+        """(pixels, overhang) of a slope cell, redrawn."""
+        square = np.zeros((CY, CX), np.uint8)
+        square[SPOT[:, 0], SPOT[:, 1]] = part.pixels
+        px = self.paint(square, 0, 0, *where)[SPOT[:, 0], SPOT[:, 1]]
+        if not part.extra:
+            return px, None
+        ex, ey, art, z = part.extra
+        return px, (ex, ey, self.paint(art, ex, ey, *where), z)
+
+
+def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, widths=(0,), ground=None):
     """Ramps up a low wall, see ramp_cells. dry: the straight pieces; slopes: {ramp type: TMP bytes of the plain slope}.
-    big: for natural cliffs, the ten tiles of the matching big slope; rock and ramp then blend raggedly."""
+    big: for natural cliffs, the ten tiles of the matching big slope; rock and ramp then blend raggedly.
+    ground: pixels of the open ground there, see Meadow."""
     front, side, back, left = dry
     kit, rise = straight(dry, palette, squash, levels), levels * HALF
     u, v = (np.array([x for _, x in SPOT]) - 29.5) / 60, (SPOT[:, 0] - 14) / 30
@@ -380,6 +457,7 @@ def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, widths=(
         coarse = grain.random((4, CY // 3 + 2, CX // 4 + 2)).repeat(3, 1).repeat(4, 2)
         reach += .3 * coarse[:, SPOT[:, 0], SPOT[:, 1]] + .12 * grain.random(reach.shape)
     nearest = np.argmin(reach, 0)
+    meadow = Meadow(ground, slopes, [Part(front, (0, 1)).extra[2], Part(side, (1, 0)).extra[2]], palette) if big and ground else None
 
     def corner(ground, x, y):
         """Height of a cell's corner; x, y are 0 or 1 within the cell."""
@@ -465,11 +543,15 @@ def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, widths=(
                     base = Part(big[tile - 1], upper if g[1] or levels == 1 else lower_half)
                     if base.head[42] != g[0]:
                         raise ValueError(f"big slope {tile} is laid out differently")
+                under = Part(slopes[g[0]], (0, 0))
+                if meadow:
+                    where = g[0], g[1], levels, 1000 * number + 10 * x + y
+                    base.pixels, base.extra = meadow.part(base, *where, bool(ends))
+                    under.pixels, under.extra = meadow.part(under, *where, False)
                 px, z = base.pixels.copy(), base.depth.copy()
                 if base.extra:
                     hang.insert(0, base.extra)
                 if big and ends:                            # that art is blank where its neighbours covered it
-                    under = Part(slopes[g[0]], (0, 0))
                     px = np.where(px > 0, px, under.pixels)
                     if under.extra:
                         hang.insert(0, under.extra)
