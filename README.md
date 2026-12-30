@@ -22,8 +22,7 @@ Every tile, labelled: [docs/sheets](docs/sheets).
 
 ## Install
 
-Download the zip from the releases page. Release 1.0 has the 2-level and decorative cliffs; everything newer has to be
-[built](#build) for now.
+Download the zip from the [releases page](https://github.com/Talafhah1/mo-extra-tiles/releases).
 
 1. Copy the mix and INI files into your Mental Omega folder.
 2. Copy the maps from `maps` into `Maps/Custom`.
