@@ -189,10 +189,11 @@ def _slabs(p, wet):
     return out, p.spread([JOINT] * len(p.cells)), p.spread([level[ROW, COLUMN]] * len(p.cells))
 
 
-def _paved(p, out, joint, level, g, w, dark_joints):
-    """Whole slabs or stones down to the water, their dark side, and sunken ones that fade out."""
+def _paved(p, out, joint, level, g, w, dark_joints, side):
+    """Whole slabs or stones down to the water, their dark side, and sunken ones that fade out. side: shades of the dark side,
+    a row of pixels each, from the top down."""
     d, face = _distance(out, p.ok), np.zeros(out.shape)
-    for step, dark in ((5, .5), (4, .45), (3, .4), (2, .36), (1, .33)):
+    for step, dark in reversed(list(enumerate(side, 1))):
         up = np.zeros_like(out)
         up[step:] = out[:-step]
         face = np.where(up & ~out, dark, face)
@@ -252,9 +253,9 @@ def shoreline(mo, ext, number):
         if borrowed:
             rgb = _borrowed(p, g, own, kind == "ice", plain)
         elif kind == "paved":
-            rgb = _paved(p, *_slabs(p, mask[1]), g, w, 6)
+            rgb = _paved(p, *_slabs(p, mask[1]), g, w, 6, (.33, .36, .4, .45, .5))
         elif kind == "stones":
-            rgb = _paved(p, *dry_stones(p, mask[1], middles, land[k], usual), g, w, 3)
+            rgb = _paved(p, *dry_stones(p, mask[1], middles, land[k], usual), g, w, 3, (.35, .41, .48))
         else:
             rgb = _mud(p, *mask, g, w) if kind == "mud" else _bank(p, *mask, g, w, own)
         px, spots = np.zeros(p.ok.shape, int), np.nonzero(p.ok)
