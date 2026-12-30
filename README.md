@@ -1,11 +1,12 @@
 # Low cliffs for Mental Omega 3.3.6
 
-1-, 2- and 3-level versions of Mental Omega's own 4-level cliffs, for all six theaters, made from its own art. 7419 tiles,
+1-, 2- and 3-level versions of Mental Omega's own 4-level cliffs, for all six theaters, made from its own art. 9359 tiles,
 each with a framework ("marble madness") twin for map editors:
 
 - walls and water walls (space walls in Lunar), with transitions between all heights
 - ramps of any width: two ends, and as many middle pieces between them as you like
 - pieces where one kind of cliff turns into another, at every height
+- Urban cliffs that match the ground you paint: LAT pavement, LAT grass and red pavement, 1 to 4 levels high
 - low bridges in concrete and wood, 2 levels up (not for Lunar)
 - decorative cliffs, 2 levels high: red brick, steel plate, Urban grass, snowy pavement, paved-top rock, square corners,
   docks and beaches, waterfalls and water caves. Urban grass and snowy pavement also come in the other heights.
@@ -19,6 +20,8 @@ each with a framework ("marble madness") twin for map editors:
 ![Snow](docs/snow.jpg)
 
 ![Urban](docs/urban.jpg)
+
+![Urban on LAT pavement, LAT grass and red pavement](docs/urbanlat.jpg)
 
 Every tile, labelled: [docs/sheets](docs/sheets).
 
@@ -53,15 +56,28 @@ New since 1.0. Nothing from 1.0 moved, so maps made with it still work:
 |---|---|---|---|---|
 | Temperate | 120-127 grass | | 128-129 | 130-139 |
 | Snow | 234-241 snow, 242-249 ice, 250-257 pavement, 258-265 snowy pavement | 266-269 | 270-271 | 272-289 |
-| Urban | 238-245 pavement, 246-251 Urban grass | 252 | 253-254 | 255-268 |
+| Urban | 238-245 pavement, 246-251 Urban grass, 252-266 LAT pavement, 267-281 LAT grass, 282-296 red pavement | 297-302 | 303-304 | 305-326 |
 | New Urban | 264-271 grass, 272-279 pavement | 280 | 281-283 | 284-297 |
 | Desert | 223-230 sand, 231-238 pavement | 239 | 240-242 | 243-254 |
 | Lunar | 183-190 dirt, 191-198 pavement | 199 | | 200-212 |
 
-Each group of eight is: 1 level on land and in water, 3 levels on land and in water, 1-to-2, 2-to-3 and 3-to-4 level
+Each group of six or eight is: 1 level on land and in water, 3 levels on land and in water, 1-to-2, 2-to-3 and 3-to-4 level
 transitions, ramps. Urban grass has no water sets. Of the 28 ramps, 1-8 are ends for 1 level, 9-16 ends for 3 levels, and
 17-20, 21-24 and 25-28 middle pieces for 1, 2 and 3 levels. The ends for 2 levels are in the small ramp sets above. Use these
 middle pieces to widen natural ramps: Mental Omega's plain slopes do not match the ends.
+
+Each of Urban's groups of fifteen is: 2 levels on land and in water, 4 levels on land and in water, low-to-high on land and
+in water, small ramps, and then the same eight as above. Their mixed sets are:
+
+| Set | Where | Edge |
+|---|---|---|
+| 297, 298 | pavement and Urban grass | along the grid, ragged |
+| 299, 300 | LAT pavement and LAT grass | along the grid, ragged |
+| 301 | LAT pavement and red pavement | along the grid |
+| 302 | red pavement and LAT grass | along the grid |
+
+In the other theaters a concrete post stands where rock meets a built wall. Those tiles have natural ground all over, so
+pavement begins at the next tile.
 
 ## Bridges
 
@@ -93,7 +109,8 @@ match best, so rim and foot keep Mental Omega's art. Steel-braced walls are squa
 whole. Transitions and ramps are put together from the same walls, rims and slopes. Natural slopes are redrawn with the
 open ground's texture, so they fade into it. `tools/decor.py` lists the decorative cliffs, and `tools/frames.py` makes
 the framework twins from Mental Omega's own framework cliffs. `tools/heights.py` says which heights, ramps and mixed
-pieces there are and joins the mixed ones, and `tools/bridges.py` turns Mental Omega's bridge overlays into tiles.
+pieces there are, `tools/joins.py` joins the mixed ones, `tools/grounds.py` puts Urban's cliffs on other ground, and
+`tools/bridges.py` turns Mental Omega's bridge overlays into tiles.
 
 ## Maps
 

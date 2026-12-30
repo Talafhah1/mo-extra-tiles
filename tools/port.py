@@ -7,7 +7,8 @@ import numpy as np
 from bridges import BRIDGE_SETS, bridge_sets
 from decor import DECOR, Walls, path_of, shapes_of
 from frames import Frames, layout
-from heights import build_kind, build_pair, kinds, pairs
+from grounds import regrounded, sloped
+from heights import STONE, build_kind, build_pair, kinds, pairs
 from lower import junctions, lower, small_ramps, straight_pieces
 from mixlib import write_mix
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets, variants
@@ -68,10 +69,16 @@ class Theater:
     def __init__(self, mo, ext):
         self.ext, self.mixes = ext, mo.theater(ext)
         self.palette = load_palette(find(self.mixes, f"iso{ext}.pal"))
-        self.frames, self.out, self.twins = Frames(mo), {}, {}
+        self.frames, self.out, self.twins, self.made = Frames(mo), {}, {}, {}
         self.ground = [Tmp(d).cells[0].pixels for _, d in variants(self.mixes, "clear01", ext)]
 
     def get(self, name, n):
+        name, _, ground = name.partition("@")
+        if ground:
+            if (name, n, ground) not in self.made:
+                self.made[name, n, ground] = sloped(self.get, name, n, ground, self.palette) if name == "slope" else \
+                    regrounded(self.get, name, n, ground)
+            return self.made[name, n, ground]
         data = find(self.mixes, f"{name}{n:02d}.{self.ext}")
         if data is None:
             raise SystemExit(f"missing {name}{n:02d}.{self.ext}")
@@ -92,7 +99,7 @@ class Theater:
             wet, paths = kind == "w", rims(c.copies, kind == "w", True)
             real = [self.get(*t) for t in numbered(files)]
             low = [lower(d, self.palette, corner_list(paths[i]) if i in paths else None,
-                         c.new == "lcc" and braced(c.copies, i)) for i, d in enumerate(real, 1)]
+                         c.new in STONE and braced(c.copies, i)) for i, d in enumerate(real, 1)]
             shapes = shapes_of(c.copies, wet, len(real))
             assert len(shapes) == len(real), (self.ext, c.new, kind, len(shapes), len(real))
             self.add(c.new + kind, low, [self.frames.wall(self.ext, r, d, s, wet) for r, d, s in zip(real, low, shapes)])
@@ -150,7 +157,10 @@ def build(job):
         for d in DECOR[ext]:
             (t.walls if isinstance(d, Walls) else t.style)(d)
     elif part == "kind":
-        build_kind(t, kinds(ext)[i])
+        c = kinds(ext)[i]
+        if c.ground:
+            t.cliffs(c)
+        build_kind(t, c)
     elif part == "pair":
         build_pair(t, *pairs(ext)[i])
     else:

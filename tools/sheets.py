@@ -55,7 +55,7 @@ def theater(ext):
         low = c.label.lower()
         if c.new in plain:
             pages.append((low, f"low {low} cliffs, with 2-to-4 transitions and small ramps", [t for t in old if t[0][:-1] == c.new]))
-        pages.append((f"{low} heights", f"{low} cliffs 1 and 3 levels high, joints between heights, ramps",
+        pages.append((f"{low} heights", f"{low} cliffs {'of all heights' if c.ground else '1 and 3 levels high'}, joints between heights, ramps",
                       [t for t in new if t[0][:-1] == c.new]))
     pages.append(("decorative", "low decorative cliffs", [t for t in old if t[0][:-1] not in plain]))
     pages.append(("mixed", "where one kind of cliff turns into another, at 1, 2, 3 and 4 levels",

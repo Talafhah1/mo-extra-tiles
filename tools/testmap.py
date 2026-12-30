@@ -5,6 +5,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 from decor import STRUCTURES
+from heights import FLOORED, kinds as cliff_kinds
 from maplib import MapGrid, write_map
 from mixlib import Mix
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, general, own_sets, tilesets
@@ -59,7 +60,7 @@ def make(job):
         if count:
             first.setdefault(name, start)
     space = ext == "lun"                                    # no water there
-    kits = [Kit(c) for c in CLIFFS[ext] + STRUCTURES.get(ext, [])]
+    kits = [Kit(c) for c in (cliff_kinds(ext) if later else CLIFFS[ext] + STRUCTURES.get(ext, []))]
     old = own_sets(ext, True)
     new_tiles = [(p, i) for p, _, n in (later_part(ext, later) if later else old) for i in range(1, n + 1)]
     for name, n in [(p, i) for p, _, n in own_sets(ext) for i in range(1, n + 1)] + [t for k in kits for t in k.land + k.water] + [("shore", i) for i in range(1, 43) if not space]:
@@ -151,13 +152,13 @@ def make(job):
     # Concrete cliffs and Urban's grass ones stand on whichever plain ground looks most like their own.
     floors = []
     for kit in kits:
-        if kit.new in ("lcc", "ldg"):
+        if kit.new in FLOORED:
             tile = next(s[3] for s in sets if s[1] == paving(mixes, sets, kit, ext))
             floors.append((tile, [(box, apron) for box, apron, new in f.boxes if new == kit.new]))
     ground(grid, f, ini, sets, busy, rng, floors, 0 if space else TOP + rows * slot, ext == "urb")
     title = {"ubn": "New Urban"}.get(ext, theater.title())
     path = os.path.join(dist, "maps", f"lowcliffs_{title.lower().replace(' ', '')}{later + 1 if later else ''}.map")
-    write_map(path, grid, theater, f"[2] Cliff Showcase {' BC'[later] + ' ' if later else ''}({title})", starts)
+    write_map(path, grid, theater, f"[2] Cliff Showcase {' BCD'[later] + ' ' if later else ''}({title})", starts)
     seen = {(n, k) for n, k, *_ in f.tiles.values()} & set(new_tiles)
     return (f"{os.path.basename(path)}: {W}x{h}, {len(grid.cells)} cells, {len(new_tiles)} new tiles on show, "
             f"{len(seen)} of them in structures, {fields} ore mines, {len(grid.terrain) - fields} trees, "
@@ -168,6 +169,8 @@ def paving(mixes, sets, kit, ext="ubn"):
     """File name of the plain ground that looks most like the top of these cliffs."""
     pal = load_palette(find(mixes, f"iso{ext}.pal")).astype(float)
     colour = lambda name, n: pal[Tmp(look(mixes, name, n, ext)).cells[0].pixels].mean(0)
+    if kit.cliffs.ground:
+        return kit.cliffs.ground
     plain = [s for s in sets if s[2] == 1 and (s[1] == "pvclr" if ext == "lun" else find(mixes, f"{s[1]}01a.{ext}"))]
     inside = kit.land[33 + back_shift(kit.copies)]
     return min(plain, key=lambda s: abs(colour(s[1], 1) - colour(*inside)).sum())[1]
@@ -194,14 +197,14 @@ def ground(grid, f, ini, sets, busy, rng, floors, trees, urban, base=0):
     height = {c: f.ground(c) for c in free}
     edge = Ground(5, 4)
     paved = {}
-    for tile, boxes in floors:
-        for (x0, y0, x1, y1), apron in boxes:
-            for x in range(x0, x1):
-                for y in range(y0, y1):
-                    inset = min(x - x0, y - y0, x1 - 1 - x, y1 - 1 - y)
-                    if (x, y) in free and (height[x, y] > base or apron and inset > 4 * edge(x, y)):
-                        paved[x, y] = "concrete"
-                        grid.cells[x, y] = [tile, 0, height[x, y]]
+    boxes = [(box, apron, tile) for tile, some in floors for box, apron in some]
+    for (x0, y0, x1, y1), apron, tile in sorted(boxes, key=lambda b: b[0][0] - b[0][2]):     # small ones on top
+        for x in range(x0, x1):
+            for y in range(y0, y1):
+                inset = min(x - x0, y - y0, x1 - 1 - x, y1 - 1 - y)
+                if (x, y) in free and (height[x, y] > base or apron and inset > 4 * edge(x, y)):
+                    paved[x, y] = "concrete"
+                    grid.cells[x, y] = [tile, 0, height[x, y]]
     clear = sets[general(ini, "ClearTile")][3]
     kinds, noise = {}, Ground(9, 2)                         # specks of a cell or two, never big patches
     open_ground = {c for c in free if c not in paved and height[c] == base}

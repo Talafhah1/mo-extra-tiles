@@ -28,6 +28,7 @@ class Cliffs:
         self.slopes = slopes                                # plain slope tiles
         self.big = big                                      # natural big slopes, whose rubble the small ramps borrow
         self.wet = wet
+        self.ground = land[0][0].partition("@")[2]          # see grounds.py
 
 
 CLIFFS = {
@@ -44,6 +45,10 @@ CLIFFS = {
             Cliffs("Pavement", "lcc", (("cliffp", 26), ("cliffq", 22), ("cliffb", 2)), (("wclifp", 22), ("wclifb", 2)),
                    2, "slpex", wet="Space")],
 }
+# Urban's stone cliffs on the ground that map makers paint. Mental Omega has no such cliffs, so all heights are ours.
+LAT = [Cliffs("LAT Pavement", "lgp", (("cliff@clear", 40),), (("wcliff@clear", 28),)),
+       Cliffs("LAT Grass", "lgg", (("cliff@green", 40),), (("wcliff@green", 28),), slopes="gslop"),
+       Cliffs("Red Pavement", "lgr", (("cliff@pvclr", 40),), (("wcliff@pvclr", 28),), slopes="slope@pvclr")]
 JOINTS = 24                                                 # low-to-high tiles per set
 RAMPS = 8
 

@@ -531,6 +531,12 @@ def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, middle=F
                     calm = Part(kit[1], (0, y % 2)) if 1 not in parts else Part(back, (x % 2, 0))
                     m = nearest == 2
                     px[m], z[m] = calm.pixels[m], calm.depth[m]
+                if g and parts and not big:                 # kerbs run on to the corners, and there are no others
+                    rims = sorted(parts)
+                    closest = np.array(rims)[np.argmin(reach[rims], 0)]
+                    for e in rims:
+                        m = closest == e
+                        px[m], z[m] = parts[e].pixels[m], parts[e].depth[m]
             else:
                 base = Part(slopes[g[0]], (0, 0))
                 sides = ((-1, 0), (1, 0)) if g[0] in (2, 4) else ((0, 1), (0, -1))

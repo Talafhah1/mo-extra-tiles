@@ -111,7 +111,8 @@ def sets_with_shapes(ext, frames):
 
     def plain(c, land, water, ramps, *which):
         dry = plain_shapes(c, c.land, False)
-        out.append((names[c.new + land], False, part(c.new + land, dry) + ramps_for(names[c.new + ramps], *which)))
+        out.append((names[c.new + land], False, part(c.new + land, dry) +
+                    (ramps_for(names[c.new + ramps], *which) if ramps else [])))
         if c.water:
             wet = plain_shapes(c, c.water, True)
             out.append((names[c.new + water], False, part(c.new + water, wet, lambda s: not str(s).startswith("w")) +
@@ -146,6 +147,9 @@ def sets_with_shapes(ext, frames):
     if ext == "ubn":
         add("Low Paved Top Grass Cliffs", part("ldrl", walls["ldrl"]) + part("lccl", paved, backs))
     for c in kinds(ext):
+        if c.ground:
+            plain(c, "l", "w", "r")
+            plain(c, "x", "y", None)
         plain(c, "a", "b", "h", 1)
         plain(c, "c", "d", "h", 3, 8)
     return out

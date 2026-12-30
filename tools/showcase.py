@@ -15,6 +15,9 @@ class Kit:
     def __init__(self, cliffs):
         self.cliffs, self.new, self.copies = cliffs, cliffs.new, cliffs.copies
         self.land, self.water = numbered(cliffs.land), numbered(cliffs.water)
+        if cliffs.ground:                                   # full height ones of our own
+            self.land = [(cliffs.new + "x", i) for _, i in self.land]
+            self.water = [(cliffs.new + "y", i) for _, i in self.water]
         self.low_land = [(cliffs.new + "l", i + 1) for i in range(len(self.land))]
         self.low_water = [(cliffs.new + "w", i + 1) for i in range(len(self.water))]
 

@@ -1,7 +1,7 @@
 """Plateaus 1, 2 or 3 levels high with wide ramps, for the test maps. Cells are (x, y); see pieces.py for how walls run."""
 from decor import path_of
 from bridges import BRIDGE_SETS, LAYOUT
-from heights import meetings, pairs
+from heights import FLOORED, meetings, pairs
 from pieces import E, N, Piece, S, W, back_shift, corner_list
 from showcase import Kit, Site, lake, line, mesa, pit
 from walls import corners, sample_height
@@ -99,10 +99,10 @@ class Terraces(Site):
             one, two = begin[N] - 9, begin[N] + 5
             fixed |= {one: change(pair, kit.level, E, 0, False), two: change(pair, kit.level, N, 1, False)}
             kits = [(0, kit), (one + 2, LevelKit(pair[2], kit.level)), (two, kit)]
-            if pair[2].new in ("lcc", "ldg"):
+            if pair[2].new in FLOORED:
                 self.boxes.append(((x1 - 9, y1 - 9, x1 + 5, y1 + 5), True, pair[2].new))
         self.jobs.append((path, base, kits, fixed))
-        if kit.new in ("lcc", "ldg"):
+        if kit.new in FLOORED:
             self.boxes.append(((x0 - 4, y0 - 4, x1 + 4, y1 + 4), True, kit.new))
 
     def bridge(self, name, x, y, ground):
@@ -119,7 +119,7 @@ def scenes(ext, cliffs):
         steps = [(1, 2, 0), (2, 3, 0), (3, 4, 1)] if len(cliffs) == 1 else \
             ([(1, 2, 0), (3, 4, 1)], [(2, 3, 0), (1, 2, 1)])[i % 2]
         out += [("mesa", c, lo, hi, bool(wet and c.water)) for lo, hi, wet in steps] + [("hill", c)]
-    out += [("mix", pair, 2 + i % 2) for i, pair in enumerate(pairs(ext)[:2])]
+    out += [("mix", pair, 2 + i % 2) for i, pair in enumerate(pairs(ext)[:2 if ext == "sno" else None])]
     for name, title, _ in BRIDGE_SETS.get(ext, []):
         paved = [c for c in cliffs if c.new == "lcc"]
         out.append(("bridge", name, paved[0] if paved and "Pavement" in title else cliffs[0]))
