@@ -1,0 +1,116 @@
+"""Where things live in Mental Omega, and how to read them."""
+import os
+import re
+
+from mixlib import Mix
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MO_DIR = os.environ.get("MO_DIR")                            # Mental Omega's folder; only ever read
+
+# ext: (theater ini, map theater name, iso mixes)
+THEATERS = {
+    "tem": ("temperatmo.ini", "TEMPERATE", ("isotemmd.mix", "isotemp.mix")),
+    "sno": ("snowmo.ini", "SNOW", ("isosnomd.mix", "isosnow.mix")),
+    "urb": ("urbanmo.ini", "URBAN", ("isourbmd.mix", "isourb.mix")),
+    "ubn": ("urbannmo.ini", "NEWURBAN", ("isoubnmd.mix", "isoubn.mix")),
+    "des": ("desertmo.ini", "DESERT", ("isodesmd.mix", "isodes.mix")),
+    "lun": ("lunarmo.ini", "LUNAR", ("isolunmd.mix", "isolun.mix")),
+}
+
+
+class Cliffs:
+    """One kind of Mental Omega's cliffs. land, water: ((set, count), ...), counted on from one another; in Lunar
+    the water is space. copies: see pieces.rims. new: prefix of the five sets made from it, PREFIXl (land), PREFIXw
+    (water), PREFIXt and PREFIXu (where low meets high, land and water) and PREFIXr (small ramps)."""
+
+    def __init__(self, label, new, land, water, copies=0, slopes="slope", big=None, wet="Water"):
+        self.label, self.new, self.land, self.water, self.copies = label, new, land, water, copies
+        self.slopes = slopes                                # plain slope tiles
+        self.big = big                                      # natural big slopes, whose rubble the small ramps borrow
+        self.wet = wet
+
+
+CLIFFS = {
+    "tem": [Cliffs("Grass", "lcn", (("cliff", 40),), (("wcliff", 28),), big="ramp")],
+    "sno": [Cliffs("Snow", "lcn", (("cliff", 40),), (("wcliff", 28),), big="rampx"),
+            Cliffs("Ice", "lci", (("clifx", 40),), (("wclifx", 28),), big="rmpxx"),
+            Cliffs("Pavement", "lcc", (("cliffp", 39), ("cliffq", 24)), (("wclifp", 39),), 3, "slpex")],
+    "urb": [Cliffs("Pavement", "lcc", (("cliff", 40),), (("wcliff", 28),))],
+    "ubn": [Cliffs("Grass", "lcn", (("cliffx", 40),), (("wclifx", 28),), big="rampx"),
+            Cliffs("Pavement", "lcc", (("cliff", 40),), (("wcliff", 28),), slopes="slpex")],
+    "des": [Cliffs("Sand", "lcn", (("cliff", 40),), (("wclifa", 28),), big="ramp"),
+            Cliffs("Pavement", "lcc", (("wdcliff", 40),), (("dwcliff", 28),), slopes="slpex")],
+    "lun": [Cliffs("Dirt", "lcn", (("cliff", 40),), (("scliff", 22),), big="ramp", wet="Space"),
+            Cliffs("Pavement", "lcc", (("cliffp", 26), ("cliffq", 22), ("cliffb", 2)), (("wclifp", 22), ("wclifb", 2)),
+                   2, "slpex", wet="Space")],
+}
+JOINTS = 24                                                 # low-to-high tiles per set
+RAMPS = 8
+
+
+def find(mixes, name):
+    for m in mixes:
+        if name in m:
+            return m.read(name)
+    return None
+
+
+def variants(mixes, stem, ext):
+    """(file name without extension, data) for a tile and its a-g random variants."""
+    for suffix in ("", *"abcdefg"):
+        data = find(mixes, f"{stem}{suffix}.{ext}")
+        if data:
+            yield stem + suffix, data
+
+
+class MentalOmega:
+    def __init__(self):
+        if not MO_DIR:
+            raise SystemExit("Set the MO_DIR environment variable to your Mental Omega folder.")
+        self.ra2 = Mix(os.path.join(MO_DIR, "ra2.mix"))
+        self.md = Mix(os.path.join(MO_DIR, "ra2md.mix"))
+        self.expand = [Mix(os.path.join(MO_DIR, f"expandmo{n}.mix")) for n in (99, 98, 97, 96, 95)]
+
+    def theater(self, ext):
+        """Mixes to search for a theater, highest priority first."""
+        iso = [(self.md if m in self.md else self.ra2).sub(m) for m in THEATERS[ext][2]]
+        return self.expand + iso + [self.md.sub("isogenmd.mix"), self.md.sub("cachemd.mix"),
+                                    self.ra2.sub("cache.mix")]
+
+
+def tilesets(ini):
+    """[(set name, file name, count, first tile index)] from theater ini text."""
+    out, start = [], 0
+    while True:
+        m = re.search(r"(?ims)^\[TileSet%04d\]\s*$(.*?)(?=^\[|\Z)" % len(out), ini)
+        if not m:
+            return out
+        kv = dict(re.findall(r"(?m)^(\w+)\s*=\s*([^;\r\n]*)", m[1]))
+        n = int(kv.get("TilesInSet", 0))
+        out.append((kv.get("SetName", "").strip(), kv.get("FileName", "").strip(), n, start))
+        start += n
+
+
+def general(ini, key):
+    return int(re.search(r"(?m)^%s=(\d+)" % key, ini)[1])
+
+
+def own_sets(ext):
+    """[(file prefix, set name, count)] of the low cliffs, in ini order; only ever append."""
+    from decor import DECOR, Walls
+    out = []
+    for c in CLIFFS[ext]:
+        out += [(c.new + "l", f"Low {c.label} Cliffs", sum(n for _, n in c.land)),
+                (c.new + "w", f"Low {c.label} {c.wet} Cliffs", sum(n for _, n in c.water)),
+                (c.new + "t", f"{c.label} Low-To-High Cliffs", JOINTS),
+                (c.new + "u", f"{c.label} {c.wet} Low-To-High Cliffs", JOINTS),
+                (c.new + "r", f"Low {c.label} Cliff Ramps", RAMPS)]
+    for d in DECOR[ext]:
+        if isinstance(d, Walls):
+            out.append((d.prefix, d.name, d.count()))
+        else:
+            out.append((d.prefix + "t", f"{d.name} Low-To-High Cliffs", JOINTS))
+            if d.wet:
+                out.append((d.prefix + "u", f"{d.name} Water Low-To-High Cliffs", JOINTS))
+            out.append((d.prefix + "r", f"Low {d.name} Cliff Ramps", RAMPS))
+    return out

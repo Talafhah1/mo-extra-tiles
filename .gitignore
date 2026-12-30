@@ -1,0 +1,7 @@
+# Extracted mod archives and intermediates (large, not ours)
+/work/
+__pycache__/
+
+# Built files; get them from the releases page or make them with tools/
+/dist/
+/release/
