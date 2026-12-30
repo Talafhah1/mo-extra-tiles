@@ -1,16 +1,16 @@
 # Low cliffs for Mental Omega 3.3.6
 
-1-, 2- and 3-level versions of Mental Omega's own 4-level cliffs, for all six theaters, made from its own art. 7575 tiles,
+1-, 2- and 3-level versions of Mental Omega's own 4-level cliffs, for all six theaters, made from its own art. 7419 tiles,
 each with a framework ("marble madness") twin for map editors:
 
 - walls and water walls (space walls in Lunar), with transitions between all heights
-- small ramps, and one-piece ramps 4 and 6 cells wide
+- ramps of any width: two ends, and as many middle pieces between them as you like
 - pieces where one kind of cliff turns into another, at every height
 - low bridges in concrete and wood, 2 levels up (not for Lunar)
 - decorative cliffs, 2 levels high: red brick, steel plate, Urban grass, snowy pavement, paved-top rock, square corners,
   docks and beaches, waterfalls and water caves. Urban grass and snowy pavement also come in the other heights.
 
-![All heights, wide ramps, mixed cliffs and bridges](docs/heights.jpg)
+![All heights, ramps, mixed cliffs and bridges](docs/heights.jpg)
 
 ![New Urban](docs/newurban.jpg)
 
@@ -59,8 +59,9 @@ New since 1.0. Nothing from 1.0 moved, so maps made with it still work:
 | Lunar | 183-190 dirt, 191-198 pavement | 199 | | 200-212 |
 
 Each group of eight is: 1 level on land and in water, 3 levels on land and in water, 1-to-2, 2-to-3 and 3-to-4 level
-transitions, ramps. Urban grass has no water sets. Of the 40 ramps, 1-8 are small ones for 1 level, 9-16 small ones for
-3 levels, 17-24 wide ones for 1 level, 25-32 for 2 and 33-40 for 3; in each eight, first four 4 cells wide, then four 6.
+transitions, ramps. Urban grass has no water sets. Of the 28 ramps, 1-8 are ends for 1 level, 9-16 ends for 3 levels, and
+17-20, 21-24 and 25-28 middle pieces for 1, 2 and 3 levels. The ends for 2 levels are in the small ramp sets above. Use these
+middle pieces to widen natural ramps: Mental Omega's plain slopes do not match the ends.
 
 ## Bridges
 
@@ -88,11 +89,11 @@ Snow and Lunar crash that editor on Mental Omega's own files, with or without th
 ## How they are made
 
 `tools/lower.py` takes 15, 30 or 45 of the 60 pixels out of each wall, along the seam where the picture above and below
-match best, so rim and foot keep Mental Omega's art. Steel-braced walls are squashed instead, which keeps their crosses whole.
-Transitions and ramps are put together from the same walls, rims and slopes.
-Natural slopes are redrawn with the open ground's texture, so they fade into it. `tools/decor.py` lists the decorative cliffs,
-and `tools/frames.py` makes the framework twins from Mental Omega's own framework cliffs. `tools/heights.py` says which
-heights, wide ramps and mixed pieces there are, and `tools/bridges.py` turns Mental Omega's bridge overlays into tiles.
+match best, so rim and foot keep Mental Omega's art. Steel-braced walls are squashed instead, which keeps their crosses
+whole. Transitions and ramps are put together from the same walls, rims and slopes. Natural slopes are redrawn with the
+open ground's texture, so they fade into it. `tools/decor.py` lists the decorative cliffs, and `tools/frames.py` makes
+the framework twins from Mental Omega's own framework cliffs. `tools/heights.py` says which heights, ramps and mixed
+pieces there are and joins the mixed ones, and `tools/bridges.py` turns Mental Omega's bridge overlays into tiles.
 
 ## Maps
 

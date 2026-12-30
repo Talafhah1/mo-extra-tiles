@@ -1,7 +1,7 @@
 """Plateaus 1, 2 or 3 levels high with wide ramps, for the test maps. Cells are (x, y); see pieces.py for how walls run."""
 from decor import path_of
 from bridges import BRIDGE_SETS, LAYOUT
-from heights import WIDE, meetings, pairs
+from heights import meetings, pairs
 from pieces import E, N, Piece, S, W, back_shift, corner_list
 from showcase import Kit, Site, lake, line, mesa, pit
 from walls import corners, sample_height
@@ -25,12 +25,16 @@ class LevelKit(Kit):
         self.low_water = [(cliffs.new + water, i + 1) for i in range(len(self.water))]
 
     def ramp(self, way, width):
-        """The one-piece ramp for the side of a plateau that runs this way."""
+        """A ramp for the side of a plateau that runs this way: its two halves with middle pieces between."""
         kind = SIDES[way]
-        n = 17 + 8 * (self.level - 1) + 4 * WIDE.index(width) + (4, 3, 1, 2).index(kind)
+        k, along = (4, 3, 1, 2).index(kind), way in (E, W)
+        name, first = {1: ("h", 1), 2: ("r", 1), 3: ("h", 9)}[self.level]
+        halves = [2 * k, 2 * k + 1] if along else [2 * k + 1, 2 * k]
+        parts = [(name, first + halves[0], 0), *(("h", 17 + 4 * (self.level - 1) + k, i) for i in range(2, width)),
+                 (name, first + halves[1], width)]
         long, at = width + 2, 2 if self.level == 3 and kind in (3, 4) else 1
         path = {E: [(0, at), (long, at)], N: [(at, long), (at, 0)], W: [(long, at), (0, at)], S: [(at, 0), (at, long)]}
-        return Piece([(self.new + "h", n, 0, 0)], path[way], "ramp")
+        return Piece([(self.new + f, n, *((i, 0) if along else (0, i))) for f, n, i in parts], path[way], "ramp")
 
 
 def change(pair, level, way, first, wet):

@@ -183,5 +183,6 @@ class Frames:
         dry, sea = self.plain
         return [self.finish(d, ext) for d in junctions(dry, sea if wet else None, self.palette, True, low, high)]
 
-    def ramps(self, ext, levels=2, widths=(0,)):
-        return [self.finish(d, ext) for d in small_ramps(self.plain[0], self.slopes, self.palette, None, True, levels, widths)]
+    def ramps(self, ext, levels=2, middle=False):
+        made = small_ramps(self.plain[0], self.slopes, self.palette, None, True, levels, middle)
+        return [self.finish(d, ext) for d in made]

@@ -333,25 +333,22 @@ _UP = {4: lambda x, y: 1 - y, 3: lambda x, y: 1 - x, 1: lambda x, y: x, 2: lambd
 _WAYS = (4, 3, 1, 2)                                        # ramp types: up towards y-1, x-1, x+1, y+1
 
 
-def ramp_cells(levels=2, widths=(0,)):
-    """Tiles as {cell: ground}. Width 0 stands for the two halves (left, right; seen from below: front, back)."""
+def ramp_cells(levels=2, middle=False):
+    """Tiles as {cell: ground}: the two halves (left, right; seen from below: front, back), or what goes between them."""
     out = []
     deep = max(2, levels)
-    for width in widths:
-        for kind in _WAYS:
-            along = kind in (2, 4)                          # the wall runs along x
-            halves = ("cr", "rc") if along else ("rc", "cr")
-            for columns in halves if not width else ("c" + "r" * width + "c",):
-                cells = {}
-                for i, column in enumerate(columns):
-                    for j in range(deep):
-                        rise = j if kind in (1, 2) else deep - 1 - j            # rows from the ramp's foot
-                        if column == "r" and rise >= levels:                     # level ground is left to the map
-                            continue
-                        cells[(i, j) if along else (j, i)] = \
-                            (levels if rise >= deep // 2 else 0) if column == "c" else \
-                            (kind, rise)
-                out.append(cells)
+    for kind in _WAYS:
+        along = kind in (2, 4)                              # the wall runs along x
+        for columns in ("r",) if middle else ("cr", "rc") if along else ("rc", "cr"):
+            cells = {}
+            for i, column in enumerate(columns):
+                for j in range(deep):
+                    rise = j if kind in (1, 2) else deep - 1 - j                # rows from the ramp's foot
+                    if column == "r" and rise >= levels:    # level ground is left to the map
+                        continue
+                    cells[(i, j) if along else (j, i)] = \
+                        (levels if rise >= deep // 2 else 0) if column == "c" else (kind, rise)
+            out.append(cells)
     return out
 
 
@@ -444,7 +441,7 @@ class Meadow:
         return px, (ex, ey, self.paint(art, ex, ey, *where), z)
 
 
-def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, widths=(0,), ground=None):
+def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, middle=False, ground=None):
     """Ramps up a low wall, see ramp_cells. dry: the straight pieces; slopes: {ramp type: TMP bytes of the plain slope}.
     big: for natural cliffs, the ten tiles of the matching big slope; rock and ramp then blend raggedly.
     ground: pixels of the open ground there, see Meadow."""
@@ -484,7 +481,7 @@ def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, widths=(
         return first, -60, pic, np.where(pic > 0, 22, 0).astype(np.uint8)
 
     out = []
-    for number, grounds in enumerate(ramp_cells(levels, widths)):
+    for number, grounds in enumerate(ramp_cells(levels, middle)):
         cells = []
         size = [1 + max(c[k] for c in grounds) for k in (0, 1)]
         for (x, y), g in grounds.items():
