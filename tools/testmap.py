@@ -1,4 +1,5 @@
 """Build a playable map per theater: small showcases, two bases with ore, every new tile below. Writes dist/maps/."""
+import glob
 import os
 import random
 import sys
@@ -8,7 +9,7 @@ from decor import STRUCTURES
 from heights import FLOORED, kinds as cliff_kinds
 from maplib import MapGrid, write_map
 from mixlib import Mix
-from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, general, own_sets, tilesets
+from mods import CLIFFS, ROOT, THEATERS, MentalOmega, complete, find, general, own_sets, tilesets
 from pieces import back_shift
 from showcase import Kit, showcases
 from terraces import Terraces, scenes, show
@@ -34,7 +35,8 @@ class Ground:
 
 def later_maps(ext):
     """How many maps the later tiles need: Mental Omega's map renderer runs out of memory on huge ones."""
-    return 1 + sum(n for _, _, n in own_sets(ext)[len(own_sets(ext, True)):]) // 1000
+    tiles = sum(n for _, _, n in own_sets(ext)[len(own_sets(ext, True)):])
+    return tiles and 1 + tiles // 1000
 
 
 def later_part(ext, k):
@@ -45,6 +47,10 @@ def later_part(ext, k):
             out.append(s)
         count += s[2]
     return out
+
+
+def file_name(ext):
+    return THEATERS[ext][1].lower()
 
 
 def make(job):
@@ -60,7 +66,8 @@ def make(job):
         if count:
             first.setdefault(name, start)
     space = ext == "lun"                                    # no water there
-    kits = [Kit(c) for c in (cliff_kinds(ext) if later else CLIFFS[ext] + STRUCTURES.get(ext, []))]
+    kits = [Kit(c) for c in (cliff_kinds(ext) if later else CLIFFS[ext] + STRUCTURES.get(ext, []))
+            if complete(ext, c.new, not later)]
     old = own_sets(ext, True)
     new_tiles = [(p, i) for p, _, n in (later_part(ext, later) if later else old) for i in range(1, n + 1)]
     for name, n in [(p, i) for p, _, n in own_sets(ext) for i in range(1, n + 1)] + [t for k in kits for t in k.land + k.water] + [("shore", i) for i in range(1, 43) if not space]:
@@ -157,7 +164,7 @@ def make(job):
             floors.append((tile, [(box, apron) for box, apron, new in f.boxes if new == kit.new]))
     ground(grid, f, ini, sets, busy, rng, floors, 0 if space else TOP + rows * slot, ext == "urb")
     title = {"ubn": "New Urban"}.get(ext, theater.title())
-    path = os.path.join(dist, "maps", f"lowcliffs_{title.lower().replace(' ', '')}{later + 1 if later else ''}.map")
+    path = os.path.join(dist, "maps", f"lowcliffs_{file_name(ext)}{later + 1 if later else ''}.map")
     write_map(path, grid, theater, f"[2] Cliff Showcase {' BCD'[later] + ' ' if later else ''}({title})", starts)
     seen = {(n, k) for n, k, *_ in f.tiles.values()} & set(new_tiles)
     return (f"{os.path.basename(path)}: {W}x{h}, {len(grid.cells)} cells, {len(new_tiles)} new tiles on show, "
@@ -185,9 +192,9 @@ _WIDTHS = {}
 
 
 def index_of(mixes, name, n, ext, cx, cy):
-    if (name, n) not in _WIDTHS:
-        _WIDTHS[name, n] = Tmp(look(mixes, name, n, ext)).w
-    return cy * _WIDTHS[name, n] + cx
+    if (ext, name, n) not in _WIDTHS:
+        _WIDTHS[ext, name, n] = Tmp(look(mixes, name, n, ext)).w
+    return cy * _WIDTHS[ext, name, n] + cx
 
 
 def ground(grid, f, ini, sets, busy, rng, floors, trees, urban, base=0):
@@ -234,8 +241,12 @@ def ground(grid, f, ini, sets, busy, rng, floors, trees, urban, base=0):
 
 def main():
     os.makedirs(os.path.join(ROOT, "dist", "maps"), exist_ok=True)
+    todo = [(e, k) for e in sys.argv[1:] or THEATERS for k in range(later_maps(e) + 1) if k or own_sets(e, True)]
+    for e in sys.argv[1:] or THEATERS:                      # an earlier selection may have needed more maps
+        for f in glob.glob(os.path.join(ROOT, "dist", "maps", f"lowcliffs_{file_name(e)}*.map")):
+            os.remove(f)
     with ProcessPoolExecutor(6) as pool:
-        for line in pool.map(make, [(e, k) for e in sys.argv[1:] or THEATERS for k in range(later_maps(e) + 1)]):
+        for line in pool.map(make, todo):
             print(line)
 
 

@@ -2,6 +2,7 @@
 from decor import path_of
 from bridges import BRIDGE_SETS, LAYOUT
 from heights import FLOORED, meetings, pairs
+from mods import complete
 from pieces import E, N, Piece, S, W, back_shift, corner_list
 from showcase import Kit, Site, lake, line, mesa, pit
 from walls import corners, sample_height
@@ -119,8 +120,9 @@ def scenes(ext, cliffs):
         steps = [(1, 2, 0), (2, 3, 0), (3, 4, 1)] if len(cliffs) == 1 else \
             ([(1, 2, 0), (3, 4, 1)], [(2, 3, 0), (1, 2, 1)])[i % 2]
         out += [("mesa", c, lo, hi, bool(wet and c.water)) for lo, hi, wet in steps] + [("hill", c)]
-    out += [("mix", pair, 2 + i % 2) for i, pair in enumerate(pairs(ext)[:2 if ext == "sno" else None])]
-    for name, title, _ in BRIDGE_SETS.get(ext, []):
+    out += [("mix", pair, 2 + i % 2) for i, pair in enumerate(pairs(ext)[:2 if ext == "sno" else None])
+            if complete(ext, pair[0]) and pair[1] in cliffs and pair[2] in cliffs]
+    for name, title, _ in BRIDGE_SETS.get(ext, []) if cliffs and complete(ext, "lb") else ():
         paved = [c for c in cliffs if c.new == "lcc"]
         out.append(("bridge", name, paved[0] if paved and "Pavement" in title else cliffs[0]))
     return out

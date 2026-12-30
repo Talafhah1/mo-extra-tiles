@@ -123,6 +123,15 @@ The black gaps around those loose tiles are expected: nothing is attached to the
 keep refilling, radar is free, and the maps ask the lobby for 50000 credits. If the lobby ignores that, pick it in the
 credits list.
 
+## Choosing what to build
+
+`features.ini` turns heights, parts (water, transitions, ramps, mixed pieces, bridges) and kinds of cliffs on or off, for all
+theaters or for one. Whatever is off is left out of the mix, the theater INIs and the line drawing list, so there is less to
+scroll past in the editor. Set it, then rebuild.
+
+This moves the tile numbers of the sets that remain. A map only works with the selection it was made with, and the
+tables above are for everything switched on. Showcases leave out what they have no tiles for.
+
 ## Rebuild
 
 `dist` is not in the repository; these make it. They need Python with numpy and Pillow, and the `MO_DIR` environment

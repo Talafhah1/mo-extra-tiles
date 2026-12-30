@@ -6,7 +6,7 @@ import random
 from heights import pairs
 from maplib import MapGrid, write_map
 from mixlib import Mix
-from mods import CLIFFS, ROOT, THEATERS, MentalOmega, general, own_sets, tilesets
+from mods import CLIFFS, ROOT, THEATERS, MentalOmega, complete, general, own_sets, tilesets
 from pieces import E, N, S, W
 from terraces import LevelKit, Terraces, change
 from testmap import ORE, ORE_LOOKS, ground, index_of, look, paving
@@ -61,6 +61,11 @@ def layout(f, centre, grass, stone):
 def main():
     ini_name, theater, _ = THEATERS[EXT]
     dist = os.path.join(ROOT, "dist")
+    if not all(complete(EXT, p) for p in ("lcn", "lcc", "lxa", "lb")):
+        path = os.path.join(dist, "maps", "lowcliffs_rivercrossing.map")
+        if os.path.exists(path):                            # its tile numbers would be wrong
+            os.remove(path)
+        raise SystemExit("River Crossing needs grass and pavement cliffs, mixed pieces and bridges; some are off in features.ini")
     with open(os.path.join(dist, ini_name), encoding="latin-1") as h:
         ini = h.read()
     mixes, sets = [Mix(os.path.join(dist, "expandmo90.mix"))] + MentalOmega().theater(EXT), tilesets(ini)

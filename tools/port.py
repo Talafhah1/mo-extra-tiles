@@ -180,6 +180,9 @@ def assemble(ext, parts):
     for out, more in parts:
         files |= out
         twins |= more
+    wanted = {p for p, _, _ in own_sets(ext)}
+    twins = {p: t for p, t in twins.items() if p in wanted}
+    files = {f: d for f, d in files.items() if f.split(".")[0][:-2] in wanted}
     mixes = MentalOmega().theater(ext)
     ini = find(mixes, THEATERS[ext][0]).decode("latin-1")
     n, total = len(tilesets(ini)), 0

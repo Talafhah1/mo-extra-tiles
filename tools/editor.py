@@ -63,7 +63,7 @@ def types_for(ext, prefix, set_name, shapes, keep=lambda shape: True, shifts={})
     """The connected tiles of one tile set: [(set name, [indices], ends, shape)]. shapes: see decor.py.
     shifts: {index: (dx, dy)} of tiles whose cells do not begin where the shape's do."""
     groups = {}
-    for i, s in enumerate(shapes):
+    for i, s in enumerate(shapes if set_name else ()):      # a set may be switched off
         if keep(s) and points(s):
             groups.setdefault((PATHS.get(s, s), shifts.get(i, (0, 0))), (s, []))[1].append(i)
     return [(set_name, numbers, tuple(((x + dx, y + dy), *rest) for (x, y), *rest in points(s)), s)
@@ -73,7 +73,7 @@ def types_for(ext, prefix, set_name, shapes, keep=lambda shape: True, shifts={})
 def ramps_for(set_name, level=2, first=0):
     """first: number of tiles before the ramps of this level. The feet of 3-level front walls are a cell further out."""
     out = []
-    for n, (x, y), way, incoming in RAMPS:
+    for n, (x, y), way, incoming in RAMPS if set_name else ():
         if level == 3 and way in FRONT:
             x, y = (x, y + 1) if way[0] else (x + 1, y)
         out.append((set_name, [first + n - 1], (point((x, y), way, incoming),), None))
@@ -106,14 +106,15 @@ def shifts_of(ext, frames):
 def sets_with_shapes(ext, frames):
     """[(type's name, seen from the front only, tiles)] for every kind of cliff that makes whole lines."""
     names, out, shifts = {p: n for p, n, _ in own_sets(ext)}, [], shifts_of(ext, frames)
-    part = lambda prefix, shapes, keep=lambda s: True: types_for(ext, prefix, names[prefix], shapes, keep,
+    part = lambda prefix, shapes, keep=lambda s: True: types_for(ext, prefix, names.get(prefix), shapes, keep,
                                                                 shifts.get(prefix, {}))
 
     def plain(c, land, water, ramps, *which):
         dry = plain_shapes(c, c.land, False)
-        out.append((names[c.new + land], False, part(c.new + land, dry) +
-                    (ramps_for(names[c.new + ramps], *which) if ramps else [])))
-        if c.water:
+        if c.new + land in names:
+            out.append((names[c.new + land], False, part(c.new + land, dry) +
+                        (ramps_for(names.get(c.new + ramps), *which) if ramps else [])))
+        if c.new + water in names:
             wet = plain_shapes(c, c.water, True)
             out.append((names[c.new + water], False, part(c.new + water, wet, lambda s: not str(s).startswith("w")) +
                         part(c.new + land, dry, backs)))
@@ -128,24 +129,25 @@ def sets_with_shapes(ext, frames):
     def first(prefix, a, b):                                # tiles a to b of a decorative set, all others blanked
         return [s if a <= i <= b else None for i, s in enumerate(walls[prefix], 1)]
 
-    def add(name, tiles, ramps=None, front=False):
-        out.append((name, front, tiles + (ramps_for(names[ramps]) if ramps else [])))
+    def add(main, name, tiles, ramps=None, front=False):    # main: the set it is for, the others only lend tiles
+        if any(t[0] == names.get(main) for t in tiles):
+            out.append((name, front, tiles + (ramps_for(names.get(ramps)) if ramps else [])))
 
     if ext == "sno":
-        add("Low Steel Plate Cliffs", part("ldsl", first("ldsl", 1, 15)), "ldsr", True)
+        add("ldsl", "Low Steel Plate Cliffs", part("ldsl", first("ldsl", 1, 15)), "ldsr", True)
         rim = part("ldwl", walls["ldwl"], backs)
-        add("Low Snowy Pavement Cliffs", part("ldwl", walls["ldwl"]), "ldwr")
-        add("Low Snowy Pavement Water Cliffs", part("ldww", walls["ldww"]) + rim)
-        add("Low Snowy Pavement Cliffs, Paved Foot", part("ldwm", walls["ldwm"]) + rim)
-        add("Low Snowy Pavement Cliffs, Paved Top", part("ldwn", walls["ldwn"]) + part("lccl", paved, backs))
+        add("ldwl", "Low Snowy Pavement Cliffs", part("ldwl", walls["ldwl"]), "ldwr")
+        add("ldww", "Low Snowy Pavement Water Cliffs", part("ldww", walls["ldww"]) + rim)
+        add("ldwm", "Low Snowy Pavement Cliffs, Paved Foot", part("ldwm", walls["ldwm"]) + rim)
+        add("ldwn", "Low Snowy Pavement Cliffs, Paved Top", part("ldwn", walls["ldwn"]) + part("lccl", paved, backs))
     if ext == "urb":
         grass, stone = part("ldgl", first("ldgl", 1, 40), backs), part("lccl", paved, backs)
-        add("Low Urban Grass Cliffs", part("ldgl", first("ldgl", 1, 40)), "ldgr")
-        add("Low Red Brick Grass Cliffs", part("ldbl", first("ldbl", 1, 14)) + grass, "ldbr")
-        add("Low Red Brick Pavement Cliffs", part("ldbl", first("ldbl", 15, 28)) + stone, "ldpr")
-        add("Low Red Brick Water Cliffs", part("ldbw", first("ldbw", 1, 14)) + stone)
+        add("ldgl", "Low Urban Grass Cliffs", part("ldgl", first("ldgl", 1, 40)), "ldgr")
+        add("ldbl", "Low Red Brick Grass Cliffs", part("ldbl", first("ldbl", 1, 14)) + grass, "ldbr")
+        add("ldbl", "Low Red Brick Pavement Cliffs", part("ldbl", first("ldbl", 15, 28)) + stone, "ldpr")
+        add("ldbw", "Low Red Brick Water Cliffs", part("ldbw", first("ldbw", 1, 14)) + stone)
     if ext == "ubn":
-        add("Low Paved Top Grass Cliffs", part("ldrl", walls["ldrl"]) + part("lccl", paved, backs))
+        add("ldrl", "Low Paved Top Grass Cliffs", part("ldrl", walls["ldrl"]) + part("lccl", paved, backs))
     for c in kinds(ext):
         if c.ground:
             plain(c, "l", "w", "r")

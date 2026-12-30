@@ -101,7 +101,19 @@ def general(ini, key):
 
 
 def own_sets(ext, first=False):
-    """[(file prefix, set name, count)] of the low cliffs, in ini order; only ever append. first: version 1.0's only."""
+    """[(file prefix, set name, count)] of what features.ini asks for, in ini order. first: version 1.0's only."""
+    from features import enabled
+    return [s for s in all_sets(ext, first) if enabled(ext, s[0])]
+
+
+def complete(ext, start, first=False):
+    """Whether no tileset is left out whose name starts like this. first: only look at version 1.0's."""
+    from features import enabled
+    return all(enabled(ext, p) for p, _, _ in all_sets(ext, first) if p.startswith(start))
+
+
+def all_sets(ext, first=False):
+    """Every set there can be; only ever append."""
     from decor import DECOR, Walls
     from heights import later_sets
     from bridges import BRIDGE_SETS
