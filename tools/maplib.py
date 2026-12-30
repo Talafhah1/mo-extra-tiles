@@ -89,7 +89,8 @@ HOUSES = {"Americans": "Gold", "Alliance": "Gold", "French": "Gold", "Germans": 
           "YuriCountry": "Purple", "GDI": "Gold", "Nod": "DarkRed", "Neutral": "Grey", "Special": "Grey"}
 
 
-def write_map(path, grid, theater, name, starts):
+def write_map(path, grid, theater, name, starts, show=True):
+    """show: a showcase, with the map revealed and lots of cash."""
     left, top, lw, lh = 2, 5, grid.w - 4, grid.h - 11
     local = f"{left},{top},{lw},{lh}"
     # The loading screen places its start markers from this.
@@ -120,14 +121,22 @@ def write_map(path, grid, theater, name, starts):
     out.append("[Waypoints]\n" + "".join(f"{i}={x + 1000 * y}\n" for i, (x, y) in enumerate(starts)))
     if grid.terrain:
         out.append("[Terrain]\n" + "".join(f"{x + 1000 * y}={n}\n" for (x, y), n in grid.terrain.items()))
+    if show:
+        out += showcase_rules()
+    else:
+        out.append("[ForcedOptions]\nchkFreeRadar=true\n")
+    out += [f"[IsoMapPack5]\n{grid.iso_pack()}\n", f"[OverlayPack]\n{ov}\n", f"[OverlayDataPack]\n{od}\n"]
+    with open(path, "w", encoding="latin-1", newline="\r\n") as f:
+        f.write("\n".join(out))
+
+
+def showcase_rules():
     # The lobby applies these: the first is the credits list's top entry, the second goes to spawn.ini.
-    out.append("[ForcedOptions]\ncmbCredits=0\nchkFreeRadar=true\n")
-    out.append(f"[ForcedSpawnIniOptions]\nCredits={CREDITS}\n")
+    out = ["[ForcedOptions]\ncmbCredits=0\nchkFreeRadar=true\n",
+           f"[ForcedSpawnIniOptions]\nCredits={CREDITS}\n"]
     # Reveal the whole map at the start: event 13 (time elapsed, 0), action 16 (reveal map).
     out.append("[Tags]\n01000001=0,Reveal,01000000\n")
     out.append("[Triggers]\n01000000=Neutral,<none>,Reveal,0,1,1,1,0\n")
     out.append("[Events]\n01000000=1,13,0,0\n")
     out.append("[Actions]\n01000000=1,16,0,0,0,0,0,0,A\n")
-    out += [f"[IsoMapPack5]\n{grid.iso_pack()}\n", f"[OverlayPack]\n{ov}\n", f"[OverlayDataPack]\n{od}\n"]
-    with open(path, "w", encoding="latin-1", newline="\r\n") as f:
-        f.write("\n".join(out))
+    return out

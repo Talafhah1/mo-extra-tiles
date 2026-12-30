@@ -95,9 +95,11 @@ def general(ini, key):
     return int(re.search(r"(?m)^%s=(\d+)" % key, ini)[1])
 
 
-def own_sets(ext):
-    """[(file prefix, set name, count)] of the low cliffs, in ini order; only ever append."""
+def own_sets(ext, first=False):
+    """[(file prefix, set name, count)] of the low cliffs, in ini order; only ever append. first: version 1.0's only."""
     from decor import DECOR, Walls
+    from heights import later_sets
+    from bridges import BRIDGE_SETS
     out = []
     for c in CLIFFS[ext]:
         out += [(c.new + "l", f"Low {c.label} Cliffs", sum(n for _, n in c.land)),
@@ -113,4 +115,4 @@ def own_sets(ext):
             if d.wet:
                 out.append((d.prefix + "u", f"{d.name} Water Low-To-High Cliffs", JOINTS))
             out.append((d.prefix + "r", f"Low {d.name} Cliff Ramps", RAMPS))
-    return out
+    return out if first else out + later_sets(ext) + list(BRIDGE_SETS.get(ext, []))

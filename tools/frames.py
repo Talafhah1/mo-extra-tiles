@@ -139,9 +139,8 @@ class Frames:
         self.wet |= {k: unletter(self.get("urb", "mwclifz", n), self.palette) for k, n in (("o", 1), ("i", 4))}
         dry, wet = ([kit[n] for n in range(1, 41)] for kit in (self.dry, self.wet))
         dry, wet = ([plain(d, self.palette) for d in straight_pieces(kit)] for kit in (dry, wet))
-        slopes = {k: self.get("des", "mslop", k) for k in (1, 2, 3, 4)}
-        self.joints = {"t": junctions(dry, None, self.palette, True), "u": junctions(dry, wet, self.palette, True),
-                       "r": small_ramps(dry, slopes, self.palette, squash=True)}
+        self.plain = dry, wet
+        self.slopes = {k: self.get("des", "mslop", k) for k in (1, 2, 3, 4)}
         self.tables = {e: palette_map(self.palette, p) for e, p in self.palettes.items()}
 
     def get(self, theater, name, n):
@@ -156,7 +155,7 @@ class Frames:
     def finish(self, data, ext):
         return Tmp(data).recolour(self.tables[ext], self.palettes[ext])
 
-    def wall(self, ext, real, low, shape, wet):
+    def wall(self, ext, real, low, shape, wet, levels=2):
         """The low framework tile for a wall. real, low: the tile before and after lowering."""
         if shape is None:
             return painted(low, self.palettes[ext])
@@ -166,7 +165,7 @@ class Frames:
         data, (dx, dy) = made
         path = path_of(shape)
         path = [(x + dx, y + dy) for x, y in corner_list(path)] if path else None
-        return self.finish(lower(data, self.palette, path, bool(path)), ext)
+        return self.finish(lower(data, self.palette, path, bool(path), levels), ext)
 
     def feature(self, ext, source, n, real, path):
         """The low twin of a waterfall or cave: the framework tile of its number, or else the next of its size."""
@@ -180,5 +179,9 @@ class Frames:
         made = fit((self.wet if wet else self.dry)[shape], real)
         return made[1] if made else (0, 0)
 
-    def joint(self, ext, kind, n):
-        return self.finish(self.joints[kind][n - 1], ext)
+    def junctions(self, ext, wet, low=2, high=4):
+        dry, sea = self.plain
+        return [self.finish(d, ext) for d in junctions(dry, sea if wet else None, self.palette, True, low, high)]
+
+    def ramps(self, ext, levels=2, widths=(0,)):
+        return [self.finish(d, ext) for d in small_ramps(self.plain[0], self.slopes, self.palette, None, True, levels, widths)]

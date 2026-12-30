@@ -13,7 +13,7 @@ class Kit:
     """The sets of one kind of cliff, high and low."""
 
     def __init__(self, cliffs):
-        self.new, self.copies = cliffs.new, cliffs.copies
+        self.cliffs, self.new, self.copies = cliffs, cliffs.new, cliffs.copies
         self.land, self.water = numbered(cliffs.land), numbered(cliffs.water)
         self.low_land = [(cliffs.new + "l", i + 1) for i in range(len(self.land))]
         self.low_water = [(cliffs.new + "w", i + 1) for i in range(len(self.water))]
@@ -143,8 +143,9 @@ def lake(f, box, shore="shore"):
     f.water |= {(x, y) for x in range(x0, x1) for y in range(y0, y1)}
 
 
-def mesa(f, kit, at, wet):
-    """A high block with two low terraces."""
+def mesa(f, kit, at, wet, low=None, high=None):
+    """A high block with two low terraces. low, high: kits for their walls, else two levels and four."""
+    lo, hi = (low.level, high.level) if low else (2, 4)
     x, y = at
     n, m, d = 17, 8, 6
     J = [(m - 4, n), (m + 3, n), (n, 7), (n - 5, 0)]        # where low walls run into high ones
@@ -156,9 +157,9 @@ def mesa(f, kit, at, wet):
     shift = lambda pts: [(p[0] + x, p[1] + y) for p in pts]
     outer = front[:-1] + arc1[:-1] + right[:-1] + arc2[:-1]
     inner = [(m - 4, n), *arc1[:-1], (n, 7), (n, 0), (n - 5, 0), *arc2[1:-1]]
-    f.region(shift(outer), 2)
-    f.region(shift(inner), 2)
-    f.mesas.append(dict(kit=kit, wet=wet, joints=shift(J), low=[shift(front), shift(right)],
+    f.region(shift(outer), lo)
+    f.region(shift(inner), hi - lo)
+    f.mesas.append(dict(kit=kit, wet=wet, kits=(low, high), levels=(lo, hi), joints=shift(J), low=[shift(front), shift(right)],
                         high=[shift(arc1), shift(arc2)], cuts=[shift(cut1), shift(cut2)]))
 
 
@@ -168,14 +169,23 @@ def finish_mesas(f, height):
         taken = {c for _, pl in f.walls for p, o in pl for c, _, _ in f.cover.cells(p, o)}
         for jx, jy in m["joints"]:
             around = {(i, j): height((jx - 1 + i, jy - 1 + j)) for i in (0, 1) for j in (0, 1)}
-            n = junction_heights().index(around) + 1
-            piece = Piece([(kit.new + ("u" if wet else "t"), n, 0, 0)], [(0, 0), (1, 0)], "ramp")
+            lo, hi = m["levels"]
+            n = junction_heights(lo, hi).index(around) + 1
+            name = kit.new + ("u" if wet else "t")
+            if hi - lo == 1:                                # those in water follow the dry ones in the same set
+                name, n = kit.new + {1: "e", 2: "f", 3: "g"}[lo], n + (24 if wet else 0)
+            piece = Piece([(name, n, 0, 0)], [(0, 0), (1, 0)], "ramp")
             f.wall(0, [(piece, (jx - 1, jy - 1))])
             taken |= {c for c, _, _ in f.cover.cells(piece, (jx - 1, jy - 1))}
         shift = back_shift(kit.copies)
-        for key, level, pieces, land in (("low", 0, kit.pieces(True, wet), kit.low_land),
-                                         ("high", 0, kit.pieces(False, wet), kit.land),
-                                         ("cuts", 2, kit.pieces(True, False), kit.low_land)):
+        walls = (("low", 0, kit.pieces(True, wet), kit.low_land), ("high", 0, kit.pieces(False, wet), kit.land),
+                 ("cuts", 2, kit.pieces(True, False), kit.low_land))
+        if m["kits"][0]:
+            low, high = m["kits"]
+            step = type(low)(low.cliffs, high.level - low.level)
+            walls = (("low", 0, low.pieces(True, wet), low.low_land), ("high", 0, high.pieces(True, wet), high.low_land),
+                     ("cuts", low.level, step.pieces(True, False), step.low_land))
+        for key, level, pieces, land in walls:
             for pts in m[key]:
                 f.chain(pts, level, pieces, height, taken, (land, shift))
 

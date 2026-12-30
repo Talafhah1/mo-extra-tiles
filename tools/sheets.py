@@ -6,6 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from heights import kinds
 from mixlib import Mix
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets
 from tmplib import Tmp, blit, load_palette
@@ -47,15 +48,28 @@ def theater(ext):
     pal = load_palette(find(MentalOmega().theater(ext), f"iso{ext}.pal"))
     name = THEATERS[ext][1].title() if ext != "ubn" else "New Urban"
     file = name.lower().replace(" ", "")
-    lines, plain = [], {c.new for c in CLIFFS[ext]}
-    pages = [(c.label.lower(), f"low {c.label.lower()} cliffs, with 2-to-4 transitions and small ramps",
-              [t for t in own_sets(ext) if t[0][:-1] == c.new]) for c in CLIFFS[ext]]
-    pages.append(("decorative", "low decorative cliffs", [t for t in own_sets(ext) if t[0][:-1] not in plain]))
+    old = own_sets(ext, True)
+    new, plain = own_sets(ext)[len(old):], {c.new for c in CLIFFS[ext]}
+    pages = []
+    for c in kinds(ext):
+        low = c.label.lower()
+        if c.new in plain:
+            pages.append((low, f"low {low} cliffs, with 2-to-4 transitions and small ramps", [t for t in old if t[0][:-1] == c.new]))
+        pages.append((f"{low} heights", f"{low} cliffs 1 and 3 levels high, joints between heights, ramps",
+                      [t for t in new if t[0][:-1] == c.new]))
+    pages.append(("decorative", "low decorative cliffs", [t for t in old if t[0][:-1] not in plain]))
+    pages.append(("mixed", "where one kind of cliff turns into another, at 1, 2, 3 and 4 levels",
+                  [t for t in new if t[0].startswith("lx")]))
+    pages.append(("bridges", "low bridges", [t for t in new if t[0].startswith("lb")]))
     with open(os.path.join(ROOT, "dist", THEATERS[ext][0]), encoding="latin-1") as f:
         frames = [(f, n, c) for n, f, c, _ in tilesets(f.read()) if f[1:] in {p for p, _, _ in own_sets(ext)}]
-    pages.append(("framework", "how map editors draw them in framework mode", frames))
+    first = {"m" + p for p, _, _ in old}
+    how = "how map editors draw them in framework mode"
+    pages += [("framework", how, [f for f in frames if f[0] in first]),
+              ("framework heights", how, [f for f in frames if f[0] not in first])]
+    lines, pages = [], [p for p in pages if p[2]]
     for label, title, sets in pages:
-        path = os.path.join(OUT, f"{file}_{label}.png")
+        path = os.path.join(OUT, f"{file}_{label.replace(' ', '_')}.png")
         lines.append(f"{os.path.basename(path)}: {sheet(path, f'{name}: {title}', sets, mix, ext, pal)} tiles")
     return lines
 

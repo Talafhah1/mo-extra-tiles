@@ -1,9 +1,16 @@
 # Low cliffs for Mental Omega 3.3.6
 
-2-level versions of Mental Omega's own 4-level cliffs, for all six theaters, made from its own art: walls, water walls
-(space walls in Lunar), 2-to-4 level transitions and small ramps, and its decorative cliffs: red brick, steel plate,
-Urban grass, snowy pavement, paved-top rock, square corners, docks and beaches, waterfalls and water caves. 2471 tiles,
-each with a framework ("marble madness") twin for map editors.
+1-, 2- and 3-level versions of Mental Omega's own 4-level cliffs, for all six theaters, made from its own art. 7575 tiles,
+each with a framework ("marble madness") twin for map editors:
+
+- walls and water walls (space walls in Lunar), with transitions between all heights
+- small ramps, and one-piece ramps 4 and 6 cells wide
+- pieces where one kind of cliff turns into another, at every height
+- low bridges in concrete and wood, 2 levels up (not for Lunar)
+- decorative cliffs, 2 levels high: red brick, steel plate, Urban grass, snowy pavement, paved-top rock, square corners,
+  docks and beaches, waterfalls and water caves. Urban grass and snowy pavement also come in the other heights.
+
+![All heights, wide ramps, mixed cliffs and bridges](docs/heights.jpg)
 
 ![New Urban](docs/newurban.jpg)
 
@@ -18,7 +25,8 @@ Every tile, labelled: [docs/sheets](docs/sheets).
 ## Install
 
 Download the zip from the releases page. Copy the mix and INI files into your Mental Omega folder, and the maps from
-`maps` into `Maps/Custom`. `pictures` is only for looking at. To remove it, delete those files again. Everyone in a multiplayer game needs the same files.
+`maps` into `Maps/Custom`. `pictures` is only for looking at and `editor` is for map makers, see below. To remove it,
+delete those files again. Everyone in a multiplayer game needs the same files.
 
 The theater INIs are loose files on purpose. Higher-numbered mixes win, and Mental Omega keeps its own copies in
 `expandmo99.mix`, so they would lose inside `expandmo90.mix`. The tiles have names of their own and are safe there.
@@ -36,8 +44,30 @@ Appended after Mental Omega's own sets, so existing maps keep their tile numbers
 | Desert | 196-200 sand, 201-205 pavement | 206-211 | 212-222 |
 | Lunar | 162-166 dirt, 167-171 pavement | 172-173 | 174-182 |
 
-Each group of five is: land, water or space, low-to-high, low-to-high in water or space, small ramps. The land and water
-sets are numbered like the full-height originals.
+Each group of five is: land, water or space, low-to-high, low-to-high in water or space, small ramps, all 2 levels high.
+The land and water sets are numbered like the full-height originals.
+
+New since 1.0. Nothing from 1.0 moved, so maps made with it still work:
+
+| Theater | Other heights | Mixed | Bridges | Framework |
+|---|---|---|---|---|
+| Temperate | 120-127 grass | | 128-129 | 130-139 |
+| Snow | 234-241 snow, 242-249 ice, 250-257 pavement, 258-265 snowy pavement | 266-269 | 270-271 | 272-289 |
+| Urban | 238-245 pavement, 246-251 Urban grass | 252 | 253-254 | 255-268 |
+| New Urban | 264-271 grass, 272-279 pavement | 280 | 281-283 | 284-297 |
+| Desert | 223-230 sand, 231-238 pavement | 239 | 240-242 | 243-254 |
+| Lunar | 183-190 dirt, 191-198 pavement | 199 | | 200-212 |
+
+Each group of eight is: 1 level on land and in water, 3 levels on land and in water, 1-to-2, 2-to-3 and 3-to-4 level
+transitions, ramps. Urban grass has no water sets. Of the 40 ramps, 1-8 are small ones for 1 level, 9-16 small ones for
+3 levels, 17-24 wide ones for 1 level, 25-32 for 2 and 33-40 for 3; in each eight, first four 4 cells wide, then four 6.
+
+## Bridges
+
+Units drive over them, nothing passes under them: they are ground tiles, not real bridges, so they cannot be destroyed
+either. A bridge is five cells across and is built from a head, any number of spans and piers, and a tail, on land or
+water. Tiles 1-9 of a set run one way: head on land and in water, tail, pier on land and in water, two spans on land and in
+water. Tiles 10-18 are the same for the other way.
 
 ## Framework mode
 
@@ -45,16 +75,32 @@ Every set names its twin with `MarbleMadness=`, so low walls show up joined to e
 
 ![Framework mode](docs/framework.png)
 
+## Map editor
+
+For the World-Altering Editor, tested with 1.9.7. Copy `editor/ConnectedTileDrawer.ini` into its `Config` folder to draw the
+low cliffs of all heights, and Mental Omega's own ones, as connected tiles. If your editor is not set up for Mental Omega
+yet, copy the three files from `editor/mo-setup` there too. If you have changed any of these files yourself, merge them
+instead of overwriting.
+
+Snow and Lunar crash that editor on Mental Omega's own files, with or without this mod: Snow on the overlay
+`TRTUNN03.sno`, Lunar on the overlay `ICE01`, which shares its file name with a tile.
+
 ## How they are made
 
-`tools/lower.py` takes 30 of the 60 pixels out of each wall, along the seam where the picture above and below match best,
-so rim and foot keep Mental Omega's art. Steel-braced walls are squashed instead, which keeps their crosses whole.
+`tools/lower.py` takes 15, 30 or 45 of the 60 pixels out of each wall, along the seam where the picture above and below
+match best, so rim and foot keep Mental Omega's art. Steel-braced walls are squashed instead, which keeps their crosses whole.
 Transitions and ramps are put together from the same walls, rims and slopes. `tools/decor.py` lists the decorative cliffs,
-and `tools/frames.py` makes the framework twins from Mental Omega's own framework cliffs.
+and `tools/frames.py` makes the framework twins from Mental Omega's own framework cliffs. `tools/heights.py` says which
+heights, wide ramps and mixed pieces there are, and `tools/bridges.py` turns Mental Omega's bridge overlays into tiles.
 
-## Test maps
+## Maps
 
-`dist/maps/lowcliffs_*.map`, 2 players, revealed from the start: small showcases on top, one of every new tile below.
+`lowcliffs_rivercrossing.map` is a 2v2 for New Urban made with the new pieces, meant for playing:
+
+![River Crossing](docs/rivercrossing.jpg)
+
+The other `dist/maps/lowcliffs_*.map` are showcases; those with a number show what is new since 1.0. 2 players,
+revealed from the start: small showcases on top, one of every new tile below.
 The black gaps around those loose tiles are expected: nothing is attached to them. Each base has ore fields that ore mines
 keep refilling, radar is free, and the maps ask the lobby for 50000 credits. If the lobby ignores that, pick it in the
 credits list.
@@ -65,7 +111,9 @@ credits list.
 variable set to your Mental Omega folder, which is only read.
 
     py tools/port.py      # dist/expandmo90.mix and theater INIs
-    py tools/testmap.py   # dist/maps
+    py tools/editor.py    # dist/editor
+    py tools/testmap.py   # dist/maps, showcases
+    py tools/battle.py    # dist/maps, River Crossing
     py tools/preview.py   # lobby previews and pictures, drawn by MO's map renderer (required step)
     py tools/sheets.py    # docs/sheets
 

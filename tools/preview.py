@@ -62,7 +62,7 @@ def draw(renderer, f):
 def main():
     renderer = stage()
     os.makedirs(SHOTS, exist_ok=True)
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(6) as pool:
         for line in pool.map(lambda f: draw(renderer, f), glob.glob(os.path.join(ROOT, "dist", "maps", "*.map"))):
             print(line)
     for f in glob.glob(os.path.join(SHOTS, "*.bkp")):

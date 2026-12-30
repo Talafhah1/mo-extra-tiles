@@ -1,11 +1,13 @@
-"""Make 2-level versions of Mental Omega's own cliffs, for all its theaters. Writes dist/."""
+"""Make low versions of Mental Omega's own cliffs, for all its theaters. Writes dist/."""
 import os
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+from bridges import BRIDGE_SETS, bridge_sets
 from decor import DECOR, Walls, path_of, shapes_of
 from frames import Frames, layout
+from heights import build_kind, build_pair, kinds, pairs
 from lower import junctions, lower, small_ramps, straight_pieces
 from mixlib import write_mix
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets
@@ -99,7 +101,8 @@ class Theater:
 
     def joints(self, prefix, dry, wet, slopes, big=None, tint=False):
         def add(kind, tiles):
-            self.add(prefix + kind, tiles, [self.frames.joint(self.ext, kind, i + 1) for i in range(len(tiles))])
+            self.add(prefix + kind, tiles, self.frames.ramps(self.ext) if kind == "r" else
+                     self.frames.junctions(self.ext, kind == "u"))
         add("t", junctions(dry, None, self.palette))
         if wet:
             add("u", junctions(dry, wet, self.palette))
@@ -136,51 +139,79 @@ class Theater:
                     tint=d.plain_back)
 
 
-def build(ext):
-    """(theater, {file name: bytes}, ini text, summary)"""
-    mo = MentalOmega()
-    t = Theater(mo, ext)
-    for c in CLIFFS[ext]:
-        t.cliffs(c)
-    for d in DECOR[ext]:
-        (t.walls if isinstance(d, Walls) else t.style)(d)
-    sets = own_sets(ext)
-    assert [p for p, _, _ in sets] == list(t.twins) and sum(n for _, _, n in sets) == len(t.out), ext
+def build(job):
+    """({file name: bytes}, {prefix: framework twins}) of one part of a theater."""
+    ext, part, i = job
+    t = Theater(MentalOmega(), ext)
+    if part == "first":                                     # all of version 1.0
+        for c in CLIFFS[ext]:
+            t.cliffs(c)
+        for d in DECOR[ext]:
+            (t.walls if isinstance(d, Walls) else t.style)(d)
+    elif part == "kind":
+        build_kind(t, kinds(ext)[i])
+    elif part == "pair":
+        build_pair(t, *pairs(ext)[i])
+    else:
+        for prefix, _, tiles, twins, _ in bridge_sets(ext, t.mixes, t.palette):
+            t.add(prefix, tiles, twins)
+    return t.out, t.twins
 
-    ini = find(t.mixes, THEATERS[ext][0]).decode("latin-1")
-    old = len(tilesets(ini))
-    shared, frames = {}, []                                 # sets that look alike in framework mode share a twin
-    for n, (prefix, name, count) in enumerate(sets, old):
-        key = tuple(t.twins[prefix])
-        if key not in shared:
-            shared[key] = old + len(sets) + len(frames)
-            frames.append(("m" + prefix, name, count, n))
-            for i, d in enumerate(key, 1):
-                t.out[f"m{prefix}{i:02d}.{ext}"] = d
+
+def jobs(ext):
+    return [(ext, "first", 0)] + [(ext, "kind", i) for i in range(len(kinds(ext)))] + \
+        [(ext, "pair", i) for i in range(len(pairs(ext)))] + [(ext, "bridges", 0)] * bool(BRIDGE_SETS.get(ext))
+
+
+def assemble(ext, parts):
+    """(ini text, summary) of a theater. Adds the framework tiles to its files."""
+    files, twins = {}, {}
+    for out, more in parts:
+        files |= out
+        twins |= more
+    mixes = MentalOmega().theater(ext)
+    ini = find(mixes, THEATERS[ext][0]).decode("latin-1")
+    n, total = len(tilesets(ini)), 0
     text = ini.rstrip() + "\n\n;;;LOW CLIFFS;;;\n\n".replace("\n", "\r\n")
-    for n, (prefix, name, count) in enumerate(sets, old):
-        text += SECTION.format(n=n, name=name, file=prefix, count=count,
-                               frame=shared[tuple(t.twins[prefix])]).replace("\n", "\r\n")
-    for n, (prefix, name, count, real) in enumerate(frames, old + len(sets)):
-        text += FRAME_SECTION.format(n=n, name=name, file=prefix, count=count, real=real).replace("\n", "\r\n")
-    for name in t.out:
-        if find(t.mixes, name):
+    seen, notes = [], []
+    # Each version's sets, then its framework twins: maps keep their tile numbers.
+    for sets in (own_sets(ext, True), own_sets(ext)[len(own_sets(ext, True)):]):
+        shared, frames = {}, []                             # sets that look alike in framework mode share a twin
+        for k, (prefix, name, count) in enumerate(sets, n):
+            assert len(twins[prefix]) == count < 100, (ext, prefix, count, len(twins[prefix]))
+            key = tuple(twins[prefix])
+            if key not in shared:
+                shared[key] = n + len(sets) + len(frames)
+                frames.append(("m" + prefix, name, count, k))
+                for i, d in enumerate(key, 1):
+                    files[f"m{prefix}{i:02d}.{ext}"] = d
+        for k, (prefix, name, count) in enumerate(sets, n):
+            text += SECTION.format(n=k, name=name, file=prefix, count=count,
+                                   frame=shared[tuple(twins[prefix])]).replace("\n", "\r\n")
+        for k, (prefix, name, count, real) in enumerate(frames, n + len(sets)):
+            text += FRAME_SECTION.format(n=k, name=name, file=prefix, count=count, real=real).replace("\n", "\r\n")
+        notes.append(f"{sum(c for _, _, c in sets)} in sets {n}-{n + len(sets) - 1}, framework to {n + len(sets) + len(frames) - 1}")
+        seen += [p for p, _, _ in sets]
+        n += len(sets) + len(frames)
+    assert sorted(seen) == sorted(twins), (ext, set(seen) ^ set(twins))
+    for name in files:
+        if find(mixes, name):
             raise SystemExit(f"{name} is already a Mental Omega tile")
-    total = sum(n for _, _, n in sets)
-    return ext, t.out, text, f"{ext}: {total} tiles, sets {old}-{old + len(sets) - 1}; {len(t.out) - total} framework " \
-                             f"tiles, sets {old + len(sets)}-{old + len(sets) + len(frames) - 1}"
+    return files, text, f"{ext}: " + "; ".join(notes)
 
 
 def main():
     dist = os.path.join(ROOT, "dist")
     os.makedirs(dist, exist_ok=True)
-    everything = {}
-    with ProcessPoolExecutor(6) as pool:
-        for ext, files, text, summary in pool.map(build, THEATERS):
-            with open(os.path.join(dist, THEATERS[ext][0]), "wb") as f:
-                f.write(text.encode("latin-1"))
-            print(summary)
-            everything.update(files)
+    everything, todo = {}, [j for ext in THEATERS for j in jobs(ext)]
+    with ProcessPoolExecutor(min(12, os.cpu_count() or 1)) as pool:
+        done = dict(zip(todo, pool.map(build, todo)))
+    for ext in THEATERS:
+        files, text, summary = assemble(ext, [done[j] for j in jobs(ext)])
+        with open(os.path.join(dist, THEATERS[ext][0]), "wb") as f:
+            f.write(text.encode("latin-1"))
+        print(summary)
+        everything.update(files)
     write_mix(os.path.join(dist, MIX_NAME), everything)
     print(MIX_NAME, len(everything), "files", os.path.getsize(os.path.join(dist, MIX_NAME)), "bytes")
 

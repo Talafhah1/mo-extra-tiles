@@ -1,8 +1,8 @@
-"""Make 2-level versions of Mental Omega's own 4-level cliffs.
+"""Make lower versions of Mental Omega's own 4-level cliffs.
 
-Each wall loses 30 of its 60 pixels along a seam through the rock (the cut where the picture above and below
+Each wall loses 15 of its 60 pixels per level along a seam through the rock (the cut where the picture above and below
 match best), so rim and foot keep their art. Steel-braced walls are squashed instead, or their crosses would be cut
-apart. High cells drop by two levels.
+apart. High cells drop along.
 """
 import struct
 
@@ -10,7 +10,7 @@ import numpy as np
 
 from tmplib import CX, CY, HALF, Tmp
 
-CUT = 2 * HALF                                              # two levels, in pixels
+FULL = 4 * HALF                                             # a whole wall, in pixels
 EDGE = [abs(CX // 2 - 1 - x) // 2 if x < CX // 2 else (x - CX // 2) // 2 for x in range(CX)]
 
 
@@ -37,16 +37,20 @@ def foot_line(path, x0, y0, w):
     return base
 
 
-# Row of the full wall (0 = rim) for each row of a squashed one: all of the rim, the bottom beam, a third of the rest.
 RIM, BEAM = 6, 5
-_REST = CUT - RIM - BEAM
-SQUASH = np.array([*range(RIM), *(RIM + (2 * k + 1) * (_REST + CUT) // (2 * _REST) for k in range(_REST)),
-                   *range(2 * CUT - BEAM, 2 * CUT)])
 
 
-def lower(data, palette, path=None, braced=False):
-    """TMP bytes of a 4-level cliff piece -> the 2-level one (pieces that are flat come back unchanged).
+def squashed(keep):
+    """Row of the full wall (0 = rim) for each row of a squashed one: all of the rim, the bottom beam, some of the rest."""
+    rest, gone = keep - RIM - BEAM, FULL - keep
+    return np.array([*range(RIM), *(RIM + (2 * k + 1) * (rest + gone) // (2 * rest) for k in range(rest)),
+                     *range(FULL - BEAM, FULL)])
+
+
+def lower(data, palette, path=None, braced=False, levels=2):
+    """TMP bytes of a 4-level cliff piece -> a lower one (pieces that are flat come back unchanged).
     braced: a wall with steel crosses, which must stay whole."""
+    CUT = FULL - levels * HALF
     t = Tmp(data)
     tall = any(c.extra is not None and c.height == 0 and c.y - c.ey > 2 * HALF for c in t.cells)
     if not tall and not any(c.height for c in t.cells):
@@ -87,14 +91,14 @@ def lower(data, palette, path=None, braced=False):
         if not len(rows):
             continue
         if line[x] >= 0:
-            take[x], lo[x], hi[x] = CUT, max(line[x] - 2 * CUT + 9, 1), line[x] - CUT - 2
+            take[x], lo[x], hi[x] = CUT, max(line[x] - FULL + 9, 1), line[x] - CUT - 2
         elif foot[x] == h:                                    # only high ground here: all of it drops
             take[x], lo[x], hi[x] = CUT, h, h
         elif path and top[x] >= 0:                          # no wall between high and low ground here
             take[x], lo[x], hi[x] = CUT, top[x] + 1, top[x] + 1
         elif top[x] >= 0:
-            base = top[x] + 1 + 2 * CUT
-            take[x], lo[x], hi[x] = CUT, base - 2 * CUT + 8, base - CUT - 4
+            base = top[x] + 1 + FULL
+            take[x], lo[x], hi[x] = CUT, base - FULL + 8, base - CUT - 4
         else:
             if path:
                 foot[x] = first[x]
@@ -140,7 +144,7 @@ def lower(data, palette, path=None, braced=False):
         src = np.where(src - r < s, src - r, src)
         if braced and line[x] >= 0:
             src = np.arange(h) - CUT * (np.arange(h) < line[x])
-            src[line[x] - CUT:line[x]] = line[x] - 2 * CUT + SQUASH
+            src[line[x] - FULL + CUT:line[x]] = line[x] - FULL + squashed(FULL - CUT)
         ok = src >= 0
         new[ok, x], who[ok, x], znew[ok, x] = pic[src[ok], x], own[src[ok], x], zed[src[ok], x]
 
@@ -148,7 +152,7 @@ def lower(data, palette, path=None, braced=False):
     covered = np.zeros((h, w), bool)
     place = {}
     for k, c in enumerate(t.cells):
-        height = 2 if c.height == 4 else c.height
+        height = levels if c.height == 4 else c.height
         cy = c.y - height * HALF - y0
         rr, cc = SPOT[:, 0] + cy, SPOT[:, 1] + c.x - x0
         place[k] = height, cy
@@ -192,12 +196,12 @@ def lower(data, palette, path=None, braced=False):
 
 
 # --- where low meets high ----------------------------------------------------------
-def junction_heights():
+def junction_heights(low=2, high=4):
     """The 24 ways ground, a low top and a high top can meet at one corner: heights of a 2x2 tile's cells."""
     ring = ((0, 0), (1, 0), (1, 1), (0, 1))                 # once around the corner
     out = []
-    for twice in (0, 2, 4):
-        a, b = (h for h in (0, 2, 4) if h != twice)
+    for twice in (0, low, high):
+        a, b = (h for h in (0, low, high) if h != twice)
         for turn in range(4):
             for pair in ((a, b), (b, a)):
                 levels = (twice, twice, *pair)
@@ -240,19 +244,32 @@ def straight_pieces(tiles):
     return out
 
 
-def junctions(dry, wet, palette, squash=False):
+PATHS = [(0, 1), (2, 1)], [(1, 2), (1, 0)]                    # rims of the first two straight pieces
+
+
+def straight(pieces, palette, squash, levels):
+    """The two straight walls seen from the front, at a height."""
+    return [d if levels == 4 else lower(d, palette, p, squash, levels) for d, p in zip(pieces, PATHS)]
+
+
+def junctions(dry, wet, palette, squash=False, low=2, high=4):
     """24 tiles joining low to high walls. dry, wet: the straight pieces to build from (wet: the ground is water).
     squash: shorten the walls like steel-braced ones."""
     front, side, back, left = dry
-    paths = [(0, 1), (2, 1)], [(1, 2), (1, 0)]
-    tall = [(wet or dry)[i] for i in (0, 1)]
-    half = [lower(d, palette, p, squash) for d, p in zip(tall, paths)]
-    step = [lower(d, palette, p, squash) for d, p in zip((front, side), paths)]
+    made = {}
+
+    def walls(foot, top):
+        """The two walls seen from the front, for ground at height foot below ground at height top."""
+        key = foot == 0, top - foot
+        if key not in made:
+            made[key] = straight(wet if wet and foot == 0 else dry, palette, squash, top - foot)
+        return made[key]
+
     u, v = (np.array([x for _, x in SPOT]) - 29.5) / 60, (SPOT[:, 0] - 14) / 30
     # Which edge a pixel is nearest to: towards y-1 (upper right), x+1, y+1, x-1.
     nearest = np.argmin([.5 - u + v, .5 - u - v, .5 + u - v, .5 + u + v], 0)
     out = []
-    for heights in junction_heights():
+    for heights in junction_heights(low, high):
         cells = []
         for (x, y), h in heights.items():
             parts = {}
@@ -260,8 +277,7 @@ def junctions(dry, wet, palette, squash=False):
                 other = heights.get((x + dx, y + dy))
                 if other is None or other == h:
                     continue
-                lo = min(h, other)
-                kit = step if lo == 2 else tall if abs(h - other) == 4 else half
+                kit = walls(min(h, other), max(h, other))
                 if other > h and e == 0:
                     parts[e] = Part(kit[0], (x, 1))
                 elif other > h and e == 3:
@@ -272,7 +288,7 @@ def junctions(dry, wet, palette, squash=False):
                     parts[e] = Part(kit[1], (0, y))
                 elif other < h:
                     parts[e] = Part(back if e == 0 else left, (x, 0) if e == 0 else (0, y))
-            plain = Part((half if h == 0 else step)[0], (x, 1 if h < 4 else 0))
+            plain = Part(walls(*((0, low) if h == 0 else (low, high)))[0], (x, 1 if h < high else 0))
             base = next(iter(parts.values()), plain)
             px, z = base.pixels.copy(), base.depth.copy()
             for e, p in parts.items():
@@ -285,10 +301,10 @@ def junctions(dry, wet, palette, squash=False):
     return out
 
 
-def pack(cells):
-    """TMP bytes of a 2x2 tile from (cell, height, header, pixels, depth, overhangs)."""
-    out = bytearray(struct.pack("<4i4i", 2, 2, CX, CY, 0, 0, 0, 0))
-    for (x, y), h, head, px, z, hang in cells:
+def pack(cells, w=2, h=2):
+    """TMP bytes of a tile from (cell, height, header, pixels, depth, overhangs)."""
+    out = bytearray(struct.pack(f"<4i{w * h}i", w, h, CX, CY, *[0] * (w * h)))
+    for (x, y), level, head, px, z, hang in cells:
         head = bytearray(head)
         px_x, px_y = CX // 2 * (x - y), HALF * (x + y)
         body, eo, ez, rect, flags = px.tobytes() + z.tobytes(), 0, 0, (0, 0, 0, 0), 2
@@ -304,37 +320,44 @@ def pack(cells):
             rect = px_x + x0, px_y + y0, x1 - x0, y1 - y0
             body += pic.tobytes() + deep.tobytes()
         struct.pack_into("<9iI", head, 0, px_x, px_y, eo, 52 + 900, ez, *rect, flags)
-        head[40] = h
-        struct.pack_into("<i", out, 16 + 4 * (x + 2 * y), len(out))
+        head[40] = level
+        struct.pack_into("<i", out, 16 + 4 * (x + w * y), len(out))
         out += head + body
     return bytes(out)
 
 
-# --- small ramps -------------------------------------------------------------------
-# A ramp two levels up and two cells wide comes as two 2x2 tiles, each half ramp, half cliff end.
+# --- ramps -------------------------------------------------------------------------
+# A ramp up a wall, cliff ends included. The two-cell ones come as two halves, each part ramp, part cliff end.
 # Cell: a number is flat ground at that height, (ramp type, base height) is a slope tile.
 _UP = {4: lambda x, y: 1 - y, 3: lambda x, y: 1 - x, 1: lambda x, y: x, 2: lambda x, y: y}   # corner heights
+_WAYS = (4, 3, 1, 2)                                        # ramp types: up towards y-1, x-1, x+1, y+1
 
 
-def ramp_cells():
-    """The 8 tiles as {cell: ground}: up towards y-1 (left, right), x-1 (front, back), x+1 and y+1 likewise."""
+def ramp_cells(levels=2, widths=(0,)):
+    """Tiles as {cell: ground}. Width 0 stands for the two halves (left, right; seen from below: front, back)."""
     out = []
-    for kind, along in ((4, "x"), (3, "y"), (1, "y"), (2, "x")):
-        far = 1 if kind in (1, 2) else 0                    # row (or column) that lies at the top of the slope
-        for cliff in ((0, 1) if along == "x" else (1, 0)):
-            cells = {}
-            for i in (0, 1):
-                for j in (0, 1):
-                    c = (i, j) if along == "x" else (j, i)
-                    top = j == far
-                    cells[c] = (2 if top else 0) if i == cliff else (kind, 1 if top else 0)
-            out.append(cells)
+    deep = max(2, levels)
+    for width in widths:
+        for kind in _WAYS:
+            along = kind in (2, 4)                          # the wall runs along x
+            halves = ("cr", "rc") if along else ("rc", "cr")
+            for columns in halves if not width else ("c" + "r" * width + "c",):
+                cells = {}
+                for i, column in enumerate(columns):
+                    for j in range(deep):
+                        rise = j if kind in (1, 2) else deep - 1 - j            # rows from the ramp's foot
+                        if column == "r" and rise >= levels:                     # level ground is left to the map
+                            continue
+                        cells[(i, j) if along else (j, i)] = \
+                            (levels if rise >= deep // 2 else 0) if column == "c" else \
+                            (kind, rise)
+                out.append(cells)
     return out
 
 
 RAMP_COUNT = 8
 # The cells of Mental Omega's big natural slopes where rubble spills onto the grass:
-# per small ramp tile, (big slope tile, its cell for our upper half, for our lower half).
+# per ramp half, (big slope tile, its cell for our upper half, for our lower half).
 RUBBLE = [(1, (2, 1), (2, 2)), (2, (0, 1), (0, 2)), (3, (1, 0), (2, 0)), (4, (1, 2), (2, 2)),
           (9, (2, 0), (1, 0)), (8, (2, 2), (1, 2)), (5, (2, 2), (2, 1)), (6, (0, 2), (0, 1))]
 
@@ -345,12 +368,11 @@ def wobble(seed, n, step):
     return np.interp(np.arange(n), np.arange(0, n + step, step), rng.random(len(np.arange(0, n + step, step))))
 
 
-def small_ramps(dry, slopes, palette, big=None, squash=False):
-    """8 tiles: ramps up a low wall. dry: the straight pieces; slopes: {ramp type: TMP bytes of the plain slope}.
+def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, widths=(0,)):
+    """Ramps up a low wall, see ramp_cells. dry: the straight pieces; slopes: {ramp type: TMP bytes of the plain slope}.
     big: for natural cliffs, the ten tiles of the matching big slope; rock and ramp then blend raggedly."""
     front, side, back, left = dry
-    paths = [(0, 1), (2, 1)], [(1, 2), (1, 0)]
-    kit = [lower(d, palette, p, squash) for d, p in zip((front, side), paths)]
+    kit, rise = straight(dry, palette, squash, levels), levels * HALF
     u, v = (np.array([x for _, x in SPOT]) - 29.5) / 60, (SPOT[:, 0] - 14) / 30
     reach = np.array([.5 - u + v, .5 - u - v, .5 + u - v, .5 + u + v])
     if big:                                                 # fray the lines between differently covered parts
@@ -377,31 +399,32 @@ def small_ramps(dry, slopes, palette, big=None, squash=False):
                 over, under = spill
                 top, foot = top - over[k] * high, foot + under[k] * high
             for y in range(int(top // 1) - 1, int(-(-foot // 1)) + 1):   # a pixel over, so no gaps show
-                row = round(base - CUT + (y - top)) - ey     # same distance below the rim as on the full wall
-                row = max(row, round(base - CUT) - ey - (4 if big else 0))
+                row = round(base - rise + (y - top)) - ey     # same distance below the rim as on the full wall
+                row = max(row, round(base - rise) - ey - (4 if big else 0))
                 if 0 <= row < art.shape[0] and 0 <= x - ex < art.shape[1]:
                     pic[y + 60, k] = art[row, x - ex]
         return first, -60, pic, np.where(pic > 0, 22, 0).astype(np.uint8)
 
     out = []
-    for number, grounds in enumerate(ramp_cells()):
+    for number, grounds in enumerate(ramp_cells(levels, widths)):
         cells = []
+        size = [1 + max(c[k] for c in grounds) for k in (0, 1)]
         for (x, y), g in grounds.items():
             level = g if isinstance(g, int) else g[1]
             hang, parts = [], {}
-            mean = lambda q: sum(corner(q, a, b) for a in (0, 1) for b in (0, 1)) / 4
             for e, (dx, dy) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
                 other = grounds.get((x + dx, y + dy))
                 if other is None:
                     continue
                 full = isinstance(g, int) and isinstance(other, int) and g != other
-                if isinstance(g, int) and mean(other) < g:  # this cell shows a rim here
-                    parts[e] = Part(*((back, (x, 0)), (kit[1], (0, y)), (kit[0], (x, 0)), (left, (0, y)))[e])
+                edge = ((0, 1), (1, 1)), ((0, 0), (0, 1)), ((0, 0), (1, 0)), ((1, 0), (1, 1))
+                if isinstance(g, int) and sum(corner(other, *c) for c in edge[e]) < 2 * g:  # this cell shows a rim here
+                    parts[e] = Part(*((back, (x % 2, 0)), (kit[1], (0, y % 2)), (kit[0], (x % 2, 0)), (left, (0, y % 2)))[e])
                     if big and e in (0, 3) and parts[e].extra:
                         hang.append(parts[e].extra)         # rocks that stand up along the rim
                 if e in (0, 3):                             # a neighbour behind may show its wall
                     if full and other > g:
-                        p = Part(kit[0], (x, 1)) if e == 0 else Part(kit[1], (1, y))
+                        p = Part(kit[0], (x % 2, 1)) if e == 0 else Part(kit[1], (1, y % 2))
                         parts[e] = p
                         hang.append(p.extra)
                         continue
@@ -419,38 +442,40 @@ def small_ramps(dry, slopes, palette, big=None, squash=False):
                             over = 5 * wobble(seed, 30, 5) + 2 * wobble(seed + 1, 30, 2)
                             under = 8 * wobble(seed + 2, 30, 6) + 4 * wobble(seed + 3, 30, 2)
                             spill = (0 * over, under) if onto else (over, under / 3)
-                        piece = face(kit[0], (x, 1), 30, tops, feet, spill) if e == 0 else \
-                            face(kit[1], (1, y), 0, tops, feet, spill)
+                        piece = face(kit[0], (x % 2, 1), 30, tops, feet, spill) if e == 0 else \
+                            face(kit[1], (1, y % 2), 0, tops, feet, spill)
                         hang.append((piece[0], piece[1] + level * HALF, *piece[2:]))
             if isinstance(g, int):
-                base = next(iter(parts.values()), None) or Part(kit[0], (x, 0 if g else 1))
-                plain = Part(kit[0], (x, 0 if g else 1))
+                base = next(iter(parts.values()), None) or Part(kit[0], (x % 2, 0 if g else 1))
+                plain = Part(kit[0], (x % 2, 0 if g else 1))
                 px, z = plain.pixels.copy(), plain.depth.copy()
                 for e, p in parts.items():
                     m = nearest == e
                     px[m], z[m] = p.pixels[m], p.depth[m]
                 if not any(e == 2 for e in parts) and g:    # top cell without a front rim: no kerb there
-                    calm = Part(kit[1], (0, y)) if 1 not in parts else Part(back, (x, 0))
+                    calm = Part(kit[1], (0, y % 2)) if 1 not in parts else Part(back, (x % 2, 0))
                     m = nearest == 2
                     px[m], z[m] = calm.pixels[m], calm.depth[m]
             else:
                 base = Part(slopes[g[0]], (0, 0))
-                if big:
-                    tile, upper, lower_half = RUBBLE[number]
-                    base = Part(big[tile - 1], upper if g[1] else lower_half)
+                sides = ((-1, 0), (1, 0)) if g[0] in (2, 4) else ((0, 1), (0, -1))
+                ends = [k for k, (dx, dy) in enumerate(sides) if isinstance(grounds.get((x + dx, y + dy)), int)]
+                if big and ends:
+                    tile, upper, lower_half = RUBBLE[2 * _WAYS.index(g[0]) + ends[0]]
+                    base = Part(big[tile - 1], upper if g[1] or levels == 1 else lower_half)
                     if base.head[42] != g[0]:
                         raise ValueError(f"big slope {tile} is laid out differently")
                 px, z = base.pixels.copy(), base.depth.copy()
                 if base.extra:
                     hang.insert(0, base.extra)
-                if big:                                     # that art is blank where its neighbours covered it
+                if big and ends:                            # that art is blank where its neighbours covered it
                     under = Part(slopes[g[0]], (0, 0))
                     px = np.where(px > 0, px, under.pixels)
                     if under.extra:
                         hang.insert(0, under.extra)
             cells.append(((x, y), level, base.head, px, z, hang))
         cells.sort(key=lambda c: (c[0][1], c[0][0]))
-        out.append(pack([trim(c, cells) for c in cells]))
+        out.append(pack([trim(c, cells) for c in cells], *size))
     return out
 
 

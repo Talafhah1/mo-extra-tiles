@@ -9,7 +9,8 @@ from maplib import MapGrid, write_map
 from mixlib import Mix
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, general, own_sets, tilesets
 from pieces import back_shift
-from showcase import Kit, Site, showcases
+from showcase import Kit, showcases
+from terraces import Terraces, scenes, show
 from tmplib import Tmp, load_palette
 
 TOP = 8
@@ -30,7 +31,24 @@ class Ground:
         return (g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v
 
 
-def make(ext):
+def later_maps(ext):
+    """How many maps the later tiles need: Mental Omega's map renderer runs out of memory on huge ones."""
+    return 1 + sum(n for _, _, n in own_sets(ext)[len(own_sets(ext, True)):]) // 1000
+
+
+def later_part(ext, k):
+    sets = own_sets(ext)[len(own_sets(ext, True)):]
+    total, out, count = sum(n for _, _, n in sets), [], 0
+    for s in sets:
+        if count * later_maps(ext) // total == k - 1:
+            out.append(s)
+        count += s[2]
+    return out
+
+
+def make(job):
+    """job: (theater, 0 for the map of version 1.0's tiles, 1 and up for those with what came later)"""
+    ext, later = job
     ini_name, theater, _ = THEATERS[ext]
     dist = os.path.join(ROOT, "dist")
     with open(os.path.join(dist, ini_name), encoding="latin-1") as h:
@@ -42,15 +60,18 @@ def make(ext):
             first.setdefault(name, start)
     space = ext == "lun"                                    # no water there
     kits = [Kit(c) for c in CLIFFS[ext] + STRUCTURES.get(ext, [])]
-    new_tiles = [(p, i) for p, _, n in own_sets(ext) for i in range(1, n + 1)]
-    for name, n in new_tiles + [t for k in kits for t in k.land + k.water] + [("shore", i) for i in range(1, 43) if not space]:
+    old = own_sets(ext, True)
+    new_tiles = [(p, i) for p, _, n in (later_part(ext, later) if later else old) for i in range(1, n + 1)]
+    for name, n in [(p, i) for p, _, n in own_sets(ext) for i in range(1, n + 1)] + [t for k in kits for t in k.land + k.water] + [("shore", i) for i in range(1, 43) if not space]:
         t = Tmp(look(mixes, name, n, ext))
         shapes[name, n] = [(c.index % t.w, c.index // t.w, c.height, bool((c.pixels == 0).all())) for c in t.cells]
-    f = Site(shapes)
+    f = Terraces(shapes)
+    plan = scenes(ext, [k.cliffs for k in kits]) if later else []
+    plan = plan[later - 1::later_maps(ext)] if later else []
 
     # Three showcases per kind of cliff (two without water walls); the bases take two opposite corners.
-    shows = sum(3 if k.water else 2 for k in kits)
-    rows = 3 if len(kits) > 2 else 2
+    shows = len(plan) if later else sum(3 if k.water else 2 for k in kits)
+    rows = (4 if shows > 16 else 3 if shows > 6 else 2) if later else 3 if len(kits) > 2 else 2
     columns, slot = -(-(shows + 2) // rows), 90 if space else 80        # slot: half cells across, and rows down
     W = columns * slot // 2 + 8
     bases = (columns - 1, 0), (0, rows - 1)
@@ -77,13 +98,19 @@ def make(ext):
         dx += right - left + 3
     end_line()
     h = dy // 2 + 12
+    assert W + h <= 512, (ext, W, h)                        # the engine's limit
     grid = MapGrid(W, h)
 
     def centre(place):
         x, y = 8 + place[0] * slot + slot // 2, TOP + place[1] * slot + slot // 2
         return grid.at(x, y + (x + y & 1))
 
-    showcases(f, kits, [centre(p) for p in order], space)
+    if later:
+        for scene, place in zip(plan, order):
+            show(f, scene, centre(place), space)
+        f.finish()
+    else:
+        showcases(f, kits, [centre(p) for p in order], space)
     water = first["space"] if space else first[sets[general(ini, "WaterSet")][1]]
     for c, (name, n, cx, cy, level) in f.tiles.items():
         if name == "water":
@@ -123,22 +150,27 @@ def make(ext):
 
     # Concrete cliffs and Urban's grass ones stand on whichever plain ground looks most like their own.
     floors = []
-    pal = load_palette(find(mixes, f"iso{ext}.pal")).astype(float)
-    colour = lambda name, n: pal[Tmp(look(mixes, name, n, ext)).cells[0].pixels].mean(0)
-    plain = [s for s in sets if s[2] == 1 and (s[1] == "pvclr" if space else find(mixes, f"{s[1]}01a.{ext}"))]
     for kit in kits:
         if kit.new in ("lcc", "ldg"):
-            inside = kit.land[33 + back_shift(kit.copies)]
-            best = min(plain, key=lambda s: abs(colour(s[1], 1) - colour(*inside)).sum())
-            floors.append((best[3], [(box, apron) for box, apron, new in f.boxes if new == kit.new]))
+            tile = next(s[3] for s in sets if s[1] == paving(mixes, sets, kit, ext))
+            floors.append((tile, [(box, apron) for box, apron, new in f.boxes if new == kit.new]))
     ground(grid, f, ini, sets, busy, rng, floors, 0 if space else TOP + rows * slot, ext == "urb")
     title = {"ubn": "New Urban"}.get(ext, theater.title())
-    path = os.path.join(dist, "maps", f"lowcliffs_{title.lower().replace(' ', '')}.map")
-    write_map(path, grid, theater, f"[2] Cliff Showcase ({title})", starts)
+    path = os.path.join(dist, "maps", f"lowcliffs_{title.lower().replace(' ', '')}{later + 1 if later else ''}.map")
+    write_map(path, grid, theater, f"[2] Cliff Showcase {' BC'[later] + ' ' if later else ''}({title})", starts)
     seen = {(n, k) for n, k, *_ in f.tiles.values()} & set(new_tiles)
     return (f"{os.path.basename(path)}: {W}x{h}, {len(grid.cells)} cells, {len(new_tiles)} new tiles on show, "
             f"{len(seen)} of them in structures, {fields} ore mines, {len(grid.terrain) - fields} trees, "
             f"{os.path.getsize(path)} bytes")
+
+
+def paving(mixes, sets, kit, ext="ubn"):
+    """File name of the plain ground that looks most like the top of these cliffs."""
+    pal = load_palette(find(mixes, f"iso{ext}.pal")).astype(float)
+    colour = lambda name, n: pal[Tmp(look(mixes, name, n, ext)).cells[0].pixels].mean(0)
+    plain = [s for s in sets if s[2] == 1 and (s[1] == "pvclr" if ext == "lun" else find(mixes, f"{s[1]}01a.{ext}"))]
+    inside = kit.land[33 + back_shift(kit.copies)]
+    return min(plain, key=lambda s: abs(colour(s[1], 1) - colour(*inside)).sum())[1]
 
 
 def look(mixes, name, n, ext):
@@ -155,9 +187,9 @@ def index_of(mixes, name, n, ext, cx, cy):
     return cy * _WIDTHS[name, n] + cx
 
 
-def ground(grid, f, ini, sets, busy, rng, floors, trees, urban):
+def ground(grid, f, ini, sets, busy, rng, floors, trees, urban, base=0):
     """Fill what is left: matching ground round the walled showcases, specks of other soil with blended edges, and trees
-    down to the given row."""
+    down to the given row. base: height of the open ground."""
     free = {c for c, v in grid.cells.items() if v is None}
     height = {c: f.ground(c) for c in free}
     edge = Ground(5, 4)
@@ -167,12 +199,12 @@ def ground(grid, f, ini, sets, busy, rng, floors, trees, urban):
             for x in range(x0, x1):
                 for y in range(y0, y1):
                     inset = min(x - x0, y - y0, x1 - 1 - x, y1 - 1 - y)
-                    if (x, y) in free and (height[x, y] > 0 or apron and inset > 4 * edge(x, y)):
+                    if (x, y) in free and (height[x, y] > base or apron and inset > 4 * edge(x, y)):
                         paved[x, y] = "concrete"
                         grid.cells[x, y] = [tile, 0, height[x, y]]
     clear = sets[general(ini, "ClearTile")][3]
     kinds, noise = {}, Ground(9, 2)                         # specks of a cell or two, never big patches
-    open_ground = {c for c in free if c not in paved and height[c] == 0}
+    open_ground = {c for c in free if c not in paved and height[c] == base}
     calm = {c for c in open_ground if all((c[0] + i, c[1] + j) in open_ground for i in (-1, 0, 1) for j in (-1, 0, 1))}
     for c in calm:
         a = noise(*c)
@@ -200,7 +232,7 @@ def ground(grid, f, ini, sets, busy, rng, floors, trees, urban):
 def main():
     os.makedirs(os.path.join(ROOT, "dist", "maps"), exist_ok=True)
     with ProcessPoolExecutor(6) as pool:
-        for line in pool.map(make, sys.argv[1:] or THEATERS):
+        for line in pool.map(make, [(e, k) for e in sys.argv[1:] or THEATERS for k in range(later_maps(e) + 1)]):
             print(line)
 
 
