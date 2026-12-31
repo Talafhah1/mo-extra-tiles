@@ -304,7 +304,7 @@ def junctions(dry, wet, palette, squash=False, low=2, high=4):
             hang = [p.extra for p in parts.values() if p.extra]
             cells.append(((x, y), h, base.head, px, z, hang))
         cells.sort(key=lambda c: (c[0][1], c[0][0]))
-        out.append(pack(cells))
+        out.append(pack([trim(c, cells, True) for c in cells]))
     return out
 
 
@@ -572,14 +572,15 @@ def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, middle=F
     return out
 
 
-def trim(cell, cells):
-    """Cut from a cell's overhang what the ground of cells in front of it hides."""
+def trim(cell, cells, higher=False):
+    """Cut from a cell's overhang what the ground of cells in front of it hides.
+    higher: only by cells that stand higher, as rubble may roll onto the others."""
     (x, y), level, head, px, z, hang = cell
     kept = []
     for ex, ey, art, deep in hang:
         art = art.copy()
         for (i, j), other, _, theirs, _, _ in cells:
-            if i + j <= x + y:
+            if i + j <= x + y or higher and other <= level:
                 continue
             dx, dy = CX // 2 * ((i - j) - (x - y)), HALF * ((i + j) - (x + y)) - HALF * (other - level)
             rr, cc = SPOT[:, 0] + dy - ey, SPOT[:, 1] + dx - ex
