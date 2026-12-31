@@ -5,7 +5,7 @@ import random
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
-from borders import SLOTS, STYLES, frames, rules, slot
+from borders import COUNT, SLOTS, STYLES, around, number, rules, slot
 from features import switches
 from groundmap import Flat, mines
 from maplib import MapGrid, write_map
@@ -13,7 +13,6 @@ from mods import ROOT, THEATERS, tilesets
 from testmap import TOP, file_name, ground
 
 W, SLOT, COLUMNS, ROWS = 68, 36, 3, 3
-FRAMES = frames()
 BOX = lambda x0, y0, x1, y1: {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)}
 # Areas to outline, around the middle of their place on the map. The styles take turns.
 SHAPES = [
@@ -27,17 +26,10 @@ SHAPES = [
 ]
 
 
-def outlines(area):
+def outlines(area, style):
     """{cell: frame} that draws a line round an area, on its own cells."""
-    out = {}
-    for x, y in area:
-        side = [(x, y - 1) in area, (x + 1, y) in area, (x, y + 1) in area, (x - 1, y) in area]
-        diagonal = [(x + 1, y - 1) in area, (x + 1, y + 1) in area, (x - 1, y + 1) in area, (x - 1, y - 1) in area]
-        look = tuple(k for k in range(4) if not side[k]), \
-            tuple(k for k in range(4) if side[k] and side[(k + 1) % 4] and not diagonal[k])
-        if any(look):
-            out[x, y] = FRAMES.index(look)
-    return out
+    near = (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)
+    return {(x, y): number(style, around([(x + i, y + j) in area for i, j in near])) for x, y in area}
 
 
 def make(ext):
@@ -54,11 +46,10 @@ def make(ext):
     for n, (areas, spot) in enumerate(zip(SHAPES, (s for s in ((i, j) for j in range(ROWS) for i in range(COLUMNS)) if s not in bases))):
         x, y = centre(spot)
         for a, area in enumerate(areas):
-            style = (n + a + 1) % len(STYLES)
-            for (i, j), k in outlines(area).items():
-                grid.overlay[x + i, y + j] = slot(ext), style * len(FRAMES) + k
+            for (i, j), k in outlines(area, (n + a + 1) % len(STYLES)).items():
+                grid.overlay[x + i, y + j] = slot(ext), k
             built |= {(x + i, y + j) for i, j in area}
-    for k in range(len(STYLES) * len(FRAMES)):              # two rows per style
+    for k in range(len(STYLES) * COUNT):              # two rows per style
         c = at(10 + 5 * (k % 23), top + k // 23 * 4)
         grid.overlay[c] = slot(ext), k
         built.add(c)
@@ -70,7 +61,7 @@ def make(ext):
     write_map(path, grid, theater, f"[2] Border Showcase ({title})", starts)
     with open(path, "a", encoding="latin-1", newline="\r\n") as f:
         f.write("\n" + rules(ext))
-    return f"{os.path.basename(path)}: {grid.w}x{grid.h}, {len(STYLES)} x {len(FRAMES)} frames of {SLOTS[ext]}"
+    return f"{os.path.basename(path)}: {grid.w}x{grid.h}, {len(STYLES)} x {COUNT} frames of {SLOTS[ext]}"
 
 
 def main():

@@ -52,7 +52,7 @@ def border_sheet(path, heading, mix, ext, pal):
     """Every frame of the thin borders at twice its size, on the theater's own ground and with its shadow."""
     data = mix.read(f"{borders.SLOTS[ext].lower()}.shp")
     ground = Tmp(find(MentalOmega().theater(ext), f"clear01.{ext}"))
-    count, pad = len(borders.frames()), borders.PAD
+    count, pad = borders.COUNT, borders.PAD
     w, h, scale, across = borders.W + 2 * pad, borders.H + 2 * pad, 2, 12
     rows = -(-count // across)
     step, down = WIDTH // across, h * scale + 26
@@ -67,7 +67,7 @@ def border_sheet(path, heading, mix, ext, pal):
             cell = np.full((h, w, 3), BG, np.uint8)
             for i, j in [(i, j) for i in range(-2, 3) for j in range(-2, 3) if (i + j) % 2 == 0]:   # and the cells around it
                 blit(cell, ground, pad + i * borders.W // 2, pad + j * borders.H // 2, pal)
-            line, shade = (shp_frame(data, i) for i in (first + k, first + k + len(borders.STYLES) * count))
+            line, shade = (shp_frame(data, i) for i in (first + k, first + k + borders.FILE))
             cell[shade > 0] //= 2
             cell[line > 0] = np.asarray(pal)[line[line > 0]]
             x, y = GAP + k % across * step, top + 26 + k // across * down

@@ -63,7 +63,8 @@ the same but stays as you place it:
 | Lunar | LAT Dark Dirt B, LAT Sand B, LAT Cracked Dirt B, LAT Pavement B |
 
 **Automatic placement**: with `AutomaticGround=yes` in `features.ini`, the World-Altering Editor picks the right tile while you
-paint. It is off by default, because in Urban it also softens edges on existing maps wherever you paint next to them. Where
+paint. Then also copy `editor/UI` into its `Config` folder, to make room for the extra ground buttons. It is off by default,
+because in Urban it also softens edges on existing maps wherever you paint next to them. Where
 three grounds meet in one spot, check the result.
 
 ## Shorelines
@@ -84,10 +85,20 @@ own overlay, in a slot that is empty in Mental Omega:
 |---|---|---|---|---|---|
 | `DUMMY2` | `DUMMY3` | `DUMMY4` | `DUMMY5` | `DUMMY6` | `DUMMY7` |
 
-**Your map has to describe it**, or it does not show. Add this to the map file, with the name for your theater:
+**In the World-Altering Editor**, with the files from [Map editor](#map-editor):
+
+- **Areas**: pick for example `Urban Border, Red` among the connected overlays and paint. The line follows the outline, and
+  areas of the same colour merge.
+- **After opening a map, run the script `Keep Borders Joined` once.** The editor by itself does not redraw a border when you
+  delete part of it.
+- **Long lines, or squares side by side that stay separate**: pick `Thin Borders (Urban)` among the normal overlays and choose
+  a frame, such as 0-3 for a line or 14 for a square. Painting an area of the same colour right next to them can change them.
+
+**Your map has to describe the overlay**, or it does not show. New maps made with those files do so already. For any other
+map, add this to the map file, with the name for your theater:
 
     [DUMMY4]
-    Name=Thin Borders
+    Name=Thin Borders (Urban)
     LegalTarget=false
     NoUseTileLandType=false
 
@@ -102,7 +113,7 @@ A cell can hold only one overlay, so borders are not stacked but come in every c
 | 31-45 | only dots |
 
 These are the grey ones. The other colours follow in the same order: add 46 for warning stripes, 92 for red, 138 for yellow
-and 184 for white.
+and 184 for white. 230-234 are empty: they mark the inside of a painted area, one per colour.
 
 All of them, numbered: [docs/sheets/borders](docs/sheets/borders). The `border_*.map` files show them on a map.
 
@@ -134,7 +145,8 @@ and in water, tail, pier on land and in water, two spans on land and in water. T
 ## Map editor
 
 For the World-Altering Editor, tested with 1.9.7. Copy `editor/ConnectedTileDrawer.ini` into its `Config` folder to draw the
-cliffs and shorelines as connected lines, Mental Omega's natural shorelines too. If your editor is not set up for Mental Omega
+cliffs and shorelines as connected lines, Mental Omega's natural shorelines too. For the [thin borders](#thin-borders), copy
+`ConnectedOverlays.ini`, `EditorRules.ini`, `BaseMap.ini` and the `Scripts` folder there as well. If your editor is not set up for Mental Omega
 yet, copy the three files from `editor/mo-setup` there too. If you have changed any of these files yourself, merge them
 instead of overwriting.
 

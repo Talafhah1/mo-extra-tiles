@@ -2,8 +2,9 @@
 
 The line is the outline of Mental Omega's first "Misc Pavements" tile in Urban, pixel by pixel. A cell can hold only one
 overlay, so there is a frame for every way borders can come together in it: any of its four edges, and dots at the
-corners where the lines of two neighbours meet. The same frames follow in other colours. Theater palettes differ, so every theater has a file of its own, in a
-slot of Mental Omega's overlay list that is empty.
+corners where the lines of two neighbours meet. The same frames follow in other colours, then an empty one per colour for
+the inside of an area, which is how a map editor knows that the cell belongs to it. Theater palettes differ, so every
+theater has a file of its own, in a slot of Mental Omega's overlay list that is empty.
 """
 import itertools
 import struct
@@ -12,7 +13,7 @@ import numpy as np
 
 from features import switches
 from lower import SPOT
-from mods import MentalOmega, find
+from mods import THEATERS, MentalOmega, find
 from tmplib import Tmp, load_palette
 
 SLOTS = {"tem": "DUMMY2", "sno": "DUMMY3", "urb": "DUMMY4", "ubn": "DUMMY5", "des": "DUMMY6", "lun": "DUMMY7"}
@@ -41,6 +42,23 @@ def frames():
             for dots in range(len(free) + 1):
                 out += [(edges, c) for c in itertools.combinations(free, dots) if edges or c]
     return sorted(out, key=lambda f: (not f[0], bool(f[1]), len(f[0]), len(f[1])))
+
+
+COUNT = len(frames())                                       # per style
+FILE = len(STYLES) * (COUNT + 1)                            # in the whole file, without the shadows
+
+
+def around(joined):
+    """The frame within a style for a cell whose neighbours on some sides belong to the same area, None if all do.
+    joined: eight flags, clockwise from the upper right edge, which is also the editor's order."""
+    look = tuple(k for k in range(4) if not joined[2 * k]), \
+        tuple(k for k in range(4) if joined[2 * k] and joined[(2 * k + 2) % 8] and not joined[2 * k + 1])
+    return frames().index(look) if any(look) else None
+
+
+def number(style, k):
+    """A frame's number in the file. style: its place in STYLES, k: the frame within the style, None for the empty one."""
+    return len(STYLES) * COUNT + style if k is None else style * COUNT + k
 
 
 def outline(pixels, palette):
@@ -98,6 +116,8 @@ def shp(pictures):
     head, body = struct.pack("<4H", 0, W + 2 * PAD, H + 2 * PAD, n), b""
     for p in pictures:
         rows, cols = np.flatnonzero(p.any(1)), np.flatnonzero(p.any(0))
+        if not len(rows):                                   # one clear pixel: the editor labels frames without any
+            rows = cols = [PAD]
         y, x, h, w = rows[0], cols[0], rows[-1] - rows[0] + 1, cols[-1] - cols[0] + 1
         head += struct.pack("<4H4I", x, y, w, h, 1, 0, 0, 8 + 24 * n + len(body))
         body += p[y:y + h, x:x + w].tobytes()
@@ -123,7 +143,7 @@ def build(rim, source, palette):
     lines, stripe = [frame(rim, *f) for f in frames()], np.arange(W) // STRIPE % 2 == 0
     paint = lambda style, p: np.where(stripe, looks["yellow"][p], looks["black"][p]) if style == "warning" \
         else looks[style][p]
-    return shp([paint(style, p) for style in STYLES for p in lines])
+    return shp([paint(style, p) for style in STYLES for p in lines] + [np.zeros((H, W), np.uint8)] * len(STYLES))
 
 
 def slot(ext):
@@ -133,7 +153,8 @@ def slot(ext):
 
 def rules(ext):
     """What a map has to say about the overlay: Mental Omega's rules do not describe the empty slots."""
-    return f"[{SLOTS[ext]}]\nName=Thin Borders\nLegalTarget=false\nNoUseTileLandType=false\n"
+    where = "New Urban" if ext == "ubn" else THEATERS[ext][1].title()
+    return f"[{SLOTS[ext]}]\nName=Thin Borders ({where})\nLegalTarget=false\nNoUseTileLandType=false\n"
 
 
 def build_all():

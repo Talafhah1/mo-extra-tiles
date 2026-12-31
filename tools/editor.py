@@ -1,15 +1,19 @@
-"""Connected tile types for the World-Altering Editor (WAE), so it can draw low cliffs as lines. Writes dist/editor/,
-whose files go into the editor's Config folder."""
+"""Connected tile types for the World-Altering Editor (WAE), so it can draw low cliffs as lines, and borders that join up
+by themselves. Writes dist/editor/, whose files go into the editor's Config folder."""
 import os
 import re
+import shutil
 
+import borders
 from decor import DECOR, INNER, OUTER, Walls, shapes_of
+from features import switches
 from frames import Frames
 from heights import extras, kinds
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets
 from pieces import _BACK, TIPS, _flat, _front_paths, corner_list
 from shores import OWN, shore_sets
 
+SCRIPT = "Keep Borders Joined.cs"
 FIRST = 100                                                 # number of our first type, well past the editor's own
 # Bits of a direction mask, first to last: -y, then clockwise by eighths.
 WAYS = {"n": (0, -1), "e": (1, 0), "s": (0, 1), "w": (-1, 0)}
@@ -232,6 +236,36 @@ def ini(types):
     return head + "".join(f"{FIRST + i}={n}\n" for i, n in enumerate(names)) + "\n" + "\n".join(body)
 
 
+def border_types():
+    """{file: text} for the thin borders: painted areas that outline themselves, and new maps that describe them."""
+    theaters = [e for e in borders.SLOTS if switches(e)["Borders"]]
+    if not theaters:
+        return {}
+    names, body, note = [], [], "; Thin borders for Mental Omega. Made by tools/editor.py. Goes into the editor's Config folder.\n"
+    joins = [[mask >> 7 - k & 1 for k in range(8)] for mask in range(256)]
+    looks = [("".join(map(str, j)), borders.around(j)) for j in joins]
+    for ext in theaters:
+        where = "New Urban" if ext == "ubn" else THEATERS[ext][1].title()
+        for s, style in enumerate(borders.STYLES):
+            names.append(f"MOBORDER_{ext.upper()}_{style.upper()}")
+            body.append(f"[{names[-1]}]\nUIName={where} Border, {style.title()}\nConnectionMask=11111111\nFrames={len(looks)}\n" + "".join(
+                f"Frame{i}.Overlay={borders.SLOTS[ext]}\nFrame{i}.FrameIndex={borders.number(s, k)}\nFrame{i}.ConnectsTo={mask}\n"
+                for i, (mask, k) in enumerate(looks)))
+    head = note + "[INISystem]\nBasedOn=Default/{}\n\n"
+    return {"ConnectedOverlays.ini": head.format("ConnectedOverlays.ini") + "[ConnectedOverlays]\n" + "".join(
+                f"{FIRST + i}={n}\n" for i, n in enumerate(names)) + "\n" + "\n".join(body),
+            "EditorRules.ini": head.format("EditorRules.ini") + "[IgnoreTypes]\n" + "".join(
+                f"{borders.SLOTS[e]}=false\n" for e in theaters),      # the stock file hides these slots
+            "BaseMap.ini": head.format("BaseMap.ini") + "\n".join(map(borders.rules, theaters))}
+
+
+def panel():
+    """Room for a button per automatic ground: the editor's own panel has one row, and more would cover its tools."""
+    return ("; Two rows of ground buttons, for automatic ground transitions. Made by tools/editor.py. Goes into Config/UI.\n"
+            "[INISystem]\nBasedOn=../Default/UI/EditorControlsPanel.ini\n\n"
+            "[LATPanel]\n$Width=656\n$Height=CELL_HEIGHT + 39\n")
+
+
 def setup():
     """{file: text} that point the editor at Mental Omega's files, for people whose editor is not set up for it."""
     based = "[INISystem]\nBasedOn=Default/{}\n\n"
@@ -257,6 +291,23 @@ def main():
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "ConnectedTileDrawer.ini"), "w", encoding="ascii", newline="\r\n") as f:
         f.write(ini(types))
+    own = border_types()
+    for name in ("ConnectedOverlays.ini", "EditorRules.ini", "BaseMap.ini"):
+        path = os.path.join(out, name)
+        if name in own:
+            with open(path, "w", encoding="ascii", newline="\r\n") as f:
+                f.write(own[name])
+        elif os.path.exists(path):                          # borders may have been on before
+            os.remove(path)
+    for folder in ("Scripts", "UI"):
+        shutil.rmtree(os.path.join(out, folder), ignore_errors=True)
+    if any(switches(e)["AutomaticGround"] and switches(e)["GroundTransitions"] for e in THEATERS):
+        os.makedirs(os.path.join(out, "UI"))
+        with open(os.path.join(out, "UI", "EditorControlsPanel.ini"), "w", encoding="ascii", newline="\r\n") as f:
+            f.write(panel())
+    if own:
+        os.makedirs(os.path.join(out, "Scripts"))
+        shutil.copy(os.path.join(ROOT, "tools", SCRIPT), os.path.join(out, "Scripts"))
     os.makedirs(os.path.join(out, "mo-setup"), exist_ok=True)
     for name, text in setup().items():
         with open(os.path.join(out, "mo-setup", name), "w", encoding="ascii", newline="\r\n") as f:
