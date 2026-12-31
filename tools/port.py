@@ -5,6 +5,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+import borders
 import edges
 import shores
 from bridges import BRIDGE_SETS, bridge_sets
@@ -295,6 +296,7 @@ def main():
             f.write(text.encode("latin-1"))
         print(summary)
         everything.update(files)
+    everything |= borders.build_all()
     write_mix(os.path.join(dist, MIX_NAME), everything)
     print(MIX_NAME, len(everything), "files", os.path.getsize(os.path.join(dist, MIX_NAME)), "bytes")
 

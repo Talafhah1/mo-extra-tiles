@@ -20,7 +20,10 @@ More terrain for map makers, in all six theaters, made from Mental Omega's own a
 ![Urban on LAT pavement, LAT grass and red pavement](docs/urbanlat.jpg)
 
 More pictures: [New Urban](docs/newurban.jpg), [Lunar](docs/lunar.jpg), [Snow](docs/snow.jpg), [Urban](docs/urban.jpg).
-Every tile, labelled: [docs/sheets](docs/sheets).
+Every tile, labelled, sorted by what it is: [cliffs](docs/sheets/cliffs), [decorative cliffs](docs/sheets/decorative),
+[mixed cliffs](docs/sheets/mixed), [waterfalls and caves](docs/sheets/waterfalls), [bridges](docs/sheets/bridges),
+[grounds](docs/sheets/ground), [shorelines](docs/sheets/shorelines), [thin borders](docs/sheets/borders) and
+[framework mode](docs/sheets/framework).
 
 ## Install
 
@@ -29,7 +32,7 @@ Download the zip from the [releases page](https://github.com/Talafhah1/mo-extra-
 1. Copy the mix and INI files into your Mental Omega folder.
 2. Copy the maps from `maps` into `Maps/Custom`.
 
-`pictures` is only for looking at, `editor` is for [map makers](#map-editor). To remove it all, delete those files again.
+`editor` is for [map makers](#map-editor). To remove it all, delete those files again.
 Everyone in a multiplayer game needs the same files.
 
 The theater INIs are loose files on purpose: Mental Omega keeps its own in `expandmo99.mix`, which wins over
@@ -70,6 +73,38 @@ own stones where it is red, soil turns to wet mud, grass keeps a thin earth bank
 their 40 pieces are numbered like Mental Omega's own. Lunar has none, as it has no water.
 
 Behind them, paint with the same sets as for the ground transitions, so the second ones where there are any.
+
+## Thin borders
+
+A thin line with a small shadow along the edges of a cell, for marking out areas on any ground. It comes in grey, like the
+outline of Urban's `Misc Pavements`, and as warning stripes, red, yellow and white. Each theater has its
+own overlay, in a slot that is empty in Mental Omega:
+
+| Temperate | Snow | Urban | New Urban | Desert | Lunar |
+|---|---|---|---|---|---|
+| `DUMMY2` | `DUMMY3` | `DUMMY4` | `DUMMY5` | `DUMMY6` | `DUMMY7` |
+
+**Your map has to describe it**, or it does not show. Add this to the map file, with the name for your theater:
+
+    [DUMMY4]
+    Name=Thin Borders
+    LegalTarget=false
+    NoUseTileLandType=false
+
+A cell can hold only one overlay, so borders are not stacked but come in every combination:
+
+| Frames | Borders |
+|---|---|
+| 0-3 | north-east, south-east, south-west, north-west |
+| 4-9 | two edges |
+| 10-14 | three edges, then all four |
+| 15-30 | the same with dots, for corners that turn inwards |
+| 31-45 | only dots |
+
+These are the grey ones. The other colours follow in the same order: add 46 for warning stripes, 92 for red, 138 for yellow
+and 184 for white.
+
+All of them, numbered: [docs/sheets/borders](docs/sheets/borders). The `border_*.map` files show them on a map.
 
 ## Low cliffs
 
@@ -172,6 +207,7 @@ to your Mental Omega folder, which is only read.
     py tools/testmap.py     # dist/maps, cliffs
     py tools/groundmap.py   # dist/maps, ground transitions
     py tools/shoremap.py    # dist/maps, shorelines
+    py tools/bordermap.py   # dist/maps, thin borders
     py tools/battle.py      # dist/maps, River Crossing
     py tools/preview.py     # lobby previews, drawn by Mental Omega's map renderer (required: maps crash without)
     py tools/sheets.py      # docs/sheets
