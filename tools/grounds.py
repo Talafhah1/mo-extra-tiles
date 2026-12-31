@@ -10,6 +10,7 @@ from lower import CX, CY, HALF, SPOT, Part, pack
 from tmplib import Tmp
 
 PAVED, GRASSY = "cliff", "gliff"
+LEVEL_LIPS, MISSING = range(9, 15), 2                        # see _whole_lip
 BEACH = {23: 1, 24: 12, 25: 12, 26: 12, 27: 12, 28: 21}     # water tiles past the 22nd: the land tile with the same top
 AT = np.full((CY, CX), -1)                                  # number of the diamond's pixel nearest to a place in its box
 AT[SPOT[:, 0], SPOT[:, 1]] = np.arange(len(SPOT))
@@ -45,6 +46,29 @@ def _masks(get, shape):
     for c, d in zip(Tmp(get(PAVED + letter, n)).cells, Tmp(get(GRASSY + letter, n)).cells):
         flat = _filled(_square(c.pixels != d.pixels))[SPOT[:, 0], SPOT[:, 1]]
         out.append((c, flat, None if c.extra is None else _filled(c.extra != d.extra) & (c.extra > 0)))
+    return _whole_lip(out) if n in LEVEL_LIPS and not letter else out
+
+
+def _whole_lip(cells):
+    """The walls that face straight down have a thinner lip on grass: the rows it lacks are no ground."""
+    first = {}                                              # per column, where the lip on grass begins
+    places = []
+    for c, flat, over in cells:
+        y, x = c.y - HALF * c.height, c.x
+        places.append((SPOT[:, 0] + y, SPOT[:, 1] + x, flat, np.full(len(SPOT), c.height > 0)))
+        if over is not None:
+            r, k = np.nonzero(c.extra)
+            places.append((r + c.ey - HALF * c.height, k + c.ex, over[r, k], np.ones(len(r), bool)))
+    for ys, xs, ground, top in places:
+        for y, x in zip(ys[top & ~ground], xs[top & ~ground]):
+            first[x] = min(first.get(x, y), y)
+    rim, out = int(np.median(list(first.values()))), []
+    lip = lambda y: (y >= rim - MISSING) & (y < rim)
+    for c, flat, over in cells:
+        y = c.y - HALF * c.height
+        if over is not None:
+            over = over & ~lip(np.arange(over.shape[0]) + c.ey - HALF * c.height)[:, None]
+        out.append((c, flat & ~lip(SPOT[:, 0] + y), over))
     return out
 
 

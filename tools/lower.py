@@ -211,6 +211,8 @@ def junction_heights(low=2, high=4):
     return out
 
 
+STEPS = (0, -1), (1, 0), (0, 1), (-1, 0)                    # over a cell's edges
+LIP = .3                                                    # how far a lip reaches into a cell, of its width
 JUNCTION_COUNT = len(junction_heights())
 
 
@@ -268,14 +270,13 @@ def junctions(dry, wet, palette, squash=False, low=2, high=4):
         return made[key]
 
     u, v = (np.array([x for _, x in SPOT]) - 29.5) / 60, (SPOT[:, 0] - 14) / 30
-    # Which edge a pixel is nearest to: towards y-1 (upper right), x+1, y+1, x-1.
-    nearest = np.argmin([.5 - u + v, .5 - u - v, .5 + u - v, .5 + u + v], 0)
+    away = [.5 - u + v, .5 - u - v, .5 + u - v, .5 + u + v]   # from the edges towards y-1 (upper right), x+1, y+1, x-1
     out = []
     for heights in junction_heights(low, high):
         cells = []
         for (x, y), h in heights.items():
             parts = {}
-            for e, (dx, dy) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+            for e, (dx, dy) in enumerate(STEPS):
                 other = heights.get((x + dx, y + dy))
                 if other is None or other == h:
                     continue
@@ -293,9 +294,13 @@ def junctions(dry, wet, palette, squash=False, low=2, high=4):
             plain = Part(walls(*((0, low) if h == 0 else (low, high)))[0], (x, 1 if h < high else 0))
             base = next(iter(parts.values()), plain)
             px, z = base.pixels.copy(), base.depth.copy()
-            for e, p in parts.items():
-                m = nearest == e
-                px[m], z[m] = p.pixels[m], p.depth[m]
+            if len(parts) == 2:                             # one lies in base already; the other keeps its lip whole
+                (a, first), (b, second) = parts.items()
+                m = away[b] < away[a]
+                lips = [e for e in parts if heights[x + STEPS[e][0], y + STEPS[e][1]] < h]
+                if len(lips) == 1:                          # a lip runs on along the foot of a higher wall
+                    m = m | (away[b] < LIP) if lips[0] == b else m & (away[a] >= LIP)
+                px[m], z[m] = second.pixels[m], second.depth[m]
             hang = [p.extra for p in parts.values() if p.extra]
             cells.append(((x, y), h, base.head, px, z, hang))
         cells.sort(key=lambda c: (c[0][1], c[0][0]))
@@ -490,7 +495,7 @@ def small_ramps(dry, slopes, palette, big=None, squash=False, levels=2, middle=F
         for (x, y), g in grounds.items():
             level = g if isinstance(g, int) else g[1]
             hang, parts = [], {}
-            for e, (dx, dy) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+            for e, (dx, dy) in enumerate(STEPS):
                 other = grounds.get((x + dx, y + dy))
                 if other is None:
                     continue
