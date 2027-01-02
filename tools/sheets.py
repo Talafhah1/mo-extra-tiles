@@ -10,6 +10,7 @@ import borders
 from bridges import shp_frame
 from edges import ground_sets
 from features import switches
+from fixes import fix_sets
 from heights import STEEL, kinds
 from mixlib import Mix
 from mods import CLIFFS, ROOT, THEATERS, MentalOmega, find, own_sets, tilesets
@@ -100,6 +101,7 @@ def theater(ext):
                   [t for t in new if t[0].startswith("lx")]))
     pages.append((f"bridges/{file}", "low bridges", [t for t in new if t[0].startswith("lb")]))
     pages.append((f"ground/{file}", "soft edges between grounds", ground_sets(ext)))
+    pages.append((f"fixes/{file}", "corners that line up with the Asphalt Borders", fix_sets(ext)))
     pages.append((f"shorelines/{file}", "shorelines for other grounds", shore_sets(ext)))
     with open(os.path.join(ROOT, "dist", THEATERS[ext][0]), encoding="latin-1") as f:
         frames = [(f, n, c) for n, f, c, _ in tilesets(f.read()) if f[1:] in {p for p, _, _ in own_sets(ext)}]

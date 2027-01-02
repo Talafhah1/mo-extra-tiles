@@ -1,6 +1,6 @@
 # Extra tiles for Mental Omega 3.3.6
 
-More terrain for map makers, in all six theaters, made from Mental Omega's own art. 17233 tiles:
+More terrain for map makers, in all six theaters, made from Mental Omega's own art. 17237 tiles:
 
 - **Low cliffs**: Mental Omega's 4-level cliffs at 1, 2 and 3 levels, on land and in water, with ramps and with pieces that
   join heights and kinds
@@ -22,7 +22,7 @@ More terrain for map makers, in all six theaters, made from Mental Omega's own a
 More pictures: [New Urban](docs/newurban.jpg), [Lunar](docs/lunar.jpg), [Snow](docs/snow.jpg), [Urban](docs/urban.jpg).
 Every tile, labelled, sorted by what it is: [cliffs](docs/sheets/cliffs), [decorative cliffs](docs/sheets/decorative),
 [mixed cliffs](docs/sheets/mixed), [waterfalls and caves](docs/sheets/waterfalls), [bridges](docs/sheets/bridges),
-[grounds](docs/sheets/ground), [shorelines](docs/sheets/shorelines), [thin borders](docs/sheets/borders) and
+[grounds](docs/sheets/ground), [shorelines](docs/sheets/shorelines), [asphalt corners](docs/sheets/fixes), [thin borders](docs/sheets/borders) and
 [framework mode](docs/sheets/framework).
 
 ## Install
@@ -74,6 +74,12 @@ own stones where it is red, soil turns to wet mud, grass keeps a thin earth bank
 their 40 pieces are numbered like Mental Omega's own. Lunar has none, as it has no water.
 
 Behind them, paint with the same sets as for the ground transitions, so the second ones where there are any.
+
+## Asphalt corners
+
+`Asphalt Corner Fixes` (set 455 in Urban, 462 in New Urban) has tile 1 of Mental Omega's `Pavement/Red Fixes B` and of its
+`Pavement/Grass Fixes A`, with the kerb moved up to meet the `Asphalt Borders` beside it. Keep using the originals next to
+straight paved roads: they line up with those.
 
 ## Thin borders
 
@@ -234,6 +240,7 @@ How it works:
   rim.
 - `shores.py` takes the outlines of Mental Omega's shorelines and gives each ground its own edge. `stones.py` finds the
   stones of the red paving.
+- `fixes.py` redraws the asphalt corners.
 
 ## Credits
 

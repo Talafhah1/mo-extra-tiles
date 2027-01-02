@@ -7,6 +7,7 @@ import numpy as np
 
 import borders
 import edges
+import fixes
 import shores
 from bridges import BRIDGE_SETS, bridge_sets
 from decor import DECOR, Walls, path_of, shapes_of
@@ -276,6 +277,11 @@ def assemble(ext, parts, ground):
             text = re.sub(r"(?m)^\[General\][^\n]*\n", lambda m: m[0] + "\r\n".join(edges.automatic(ext, text, on)) + "\r\n", text, count=1)
     if more := own_sets(ext, 3):
         cliffs(more)
+    for prefix, name, count in fixes.fix_sets(ext):         # last, so maps keep their tile numbers
+        files |= fixes.fixes(MentalOmega(), ext)
+        text += fixes.SECTION.format(n=n, name=name, file=prefix, count=count).replace("\n", "\r\n")
+        notes.append(f"{count} redrawn in set {n}")
+        n += 1
     assert sorted(seen) == sorted(twins), (ext, set(seen) ^ set(twins))
     for name in files:
         if find(mixes, name):

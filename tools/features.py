@@ -24,7 +24,7 @@ def switches(ext):
     with open(FILE, encoding="utf-8") as f:
         ini.read_file(f)
     known = {p for v in (*KINDS.values(), *WHOLE.values(), *PARTS.values()) for p in v.split()} | \
-        {"Mixed", "MixedRagged", "Bridges", "GroundTransitions", "Shorelines", "AutomaticGround", "Borders"}
+        {"Mixed", "MixedRagged", "Bridges", "GroundTransitions", "Shorelines", "AutomaticGround", "Borders", "AsphaltFixes"}
     out = dict.fromkeys(known, True) | {"AutomaticGround": False}
     for section in ini.sections():
         if section not in ("All", *SECTIONS.values()):
