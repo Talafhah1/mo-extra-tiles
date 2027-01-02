@@ -1,4 +1,4 @@
-"""Labelled sprite sheets of every new tile and border: docs/sheets/KIND/THEATER.png, one folder per kind."""
+"""Labelled sprite sheets of every new tile and border: sheets/KIND/THEATER.png, one folder per kind."""
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -18,7 +18,7 @@ from shores import shore_sets
 from tmplib import Tmp, blit, load_palette
 
 WIDTH, GAP, BG = 1900, 10, (38, 42, 50)
-OUT = os.path.join(ROOT, "docs", "sheets")
+OUT = os.path.join(ROOT, "sheets")
 
 
 def sheet(path, heading, sets, mix, ext, pal):

@@ -5,3 +5,4 @@ __pycache__/
 # Built files; get them from the releases page or make them with tools/
 /dist/
 /release/
+/sheets/

@@ -20,10 +20,8 @@ More terrain for map makers, in all six theaters, made from Mental Omega's own a
 ![Urban on LAT pavement, LAT grass and red pavement](docs/urbanlat.jpg)
 
 More pictures: [New Urban](docs/newurban.jpg), [Lunar](docs/lunar.jpg), [Snow](docs/snow.jpg), [Urban](docs/urban.jpg).
-Every tile, labelled, sorted by what it is: [cliffs](docs/sheets/cliffs), [decorative cliffs](docs/sheets/decorative),
-[mixed cliffs](docs/sheets/mixed), [waterfalls and caves](docs/sheets/waterfalls), [bridges](docs/sheets/bridges),
-[grounds](docs/sheets/ground), [shorelines](docs/sheets/shorelines), [asphalt corners](docs/sheets/fixes), [thin borders](docs/sheets/borders) and
-[framework mode](docs/sheets/framework).
+
+**[See every tile in the tile browser](https://talafhah1.github.io/mo-extra-tiles-browser/)**, by theater, kind and height, with its set number.
 
 ## Install
 
@@ -121,7 +119,7 @@ A cell can hold only one overlay, so borders are not stacked but come in every c
 These are the grey ones. The other colours follow in the same order: add 46 for warning stripes, 92 for red, 138 for yellow
 and 184 for white. 230-234 are empty: they mark the inside of a painted area, one per colour.
 
-All of them, numbered: [docs/sheets/borders](docs/sheets/borders). The `border_*.map` files show them on a map.
+All of them, numbered, are in the [tile browser](https://talafhah1.github.io/mo-extra-tiles-browser/). The `border_*.map` files show them on a map.
 
 ## Low cliffs
 
@@ -228,7 +226,8 @@ to your Mental Omega folder, which is only read.
     py tools/bordermap.py   # dist/maps, thin borders
     py tools/battle.py      # dist/maps, River Crossing
     py tools/preview.py     # lobby previews, drawn by Mental Omega's map renderer (required: maps crash without)
-    py tools/sheets.py      # docs/sheets
+    py tools/sheets.py      # sheets, a labelled picture of every tile per theater and kind
+    py tools/site.py        # ../mo-extra-tiles-browser, pictures and data of the tile browser
 
 How it works:
 
